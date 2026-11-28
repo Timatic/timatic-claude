@@ -8,7 +8,7 @@ ticket.
 ## Install
 
 This repository is its own plugin marketplace (`.claude-plugin/marketplace.json`), so Claude Code
-installs it straight from GitHub. Nothing has to be uploaded anywhere. Installing takes three
+installs it straight from GitHub. Nothing has to be uploaded anywhere. Installing takes four
 steps in Claude Code; run them one at a time:
 
 1. Add the marketplace:
@@ -23,7 +23,14 @@ steps in Claude Code; run them one at a time:
    /plugin install timatic@timatic
    ```
 
-3. Log in. **Nothing is tracked until you have done this:**
+3. Load the plugin into the session you have open (or restart Claude Code). Without this,
+   `/timatic:login` does not exist yet and Claude answers it as if it were an ordinary message:
+
+   ```
+   /reload-plugins
+   ```
+
+4. Log in. **Nothing is tracked until you have done this:**
 
    ```
    /timatic:login
@@ -33,7 +40,7 @@ steps in Claude Code; run them one at a time:
    your browser. Log in to Timatic with your own account and approve "Claude Code plugin". You are
    done when Claude answers `Logged in to ... as ...`.
 
-Steps 1 and 2 also work from a terminal, after which you start Claude Code and log in (step 3):
+Steps 1 and 2 also work from a terminal, after which you start Claude Code and log in (step 4):
 
 ```
 claude plugin marketplace add Timatic/timatic-claude
