@@ -206,3 +206,12 @@ test('adds and removes tracked git remote prefixes in settings.json, in host/pat
   assert.deepEqual(JSON.parse(readFileSync(settingsPath(), 'utf8')).trackedGitRemotePrefixes, ['bitbucket.org/acme']);
   assert.equal(stdout, 'bitbucket.org/acme\n');
 });
+
+test('login without a known url says it did not log in and what to ask', async () => {
+  const result = await run('login');
+
+  assert.equal(result.status, 1);
+  assert.equal(result.stdout, '');
+  assert.match(result.stderr, /Not logged in yet: no Timatic url is known/);
+  assert.match(result.stderr, /login <url>/);
+});
