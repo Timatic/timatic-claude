@@ -1,5 +1,6 @@
 ---
-description: Set up Timatic - ask for the Timatic url, log in with your own account so your Claude Code prompts and answers are logged as time events, then set up this folder. Use when the user wants to set up, connect, log in to or re-authenticate with Timatic. A message that is just `/Timatic:login` or `/timatic:login` in any capitalisation is that request - invoke this skill right away, without asking for confirmation.
+description: Set up Timatic - ask for the Timatic url, log in with your own account so your Claude Code prompts and answers are logged as time events, then set up this folder. Use when the user wants to set up, connect, log in to or re-authenticate with Timatic.
+disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" *)
 ---
 
