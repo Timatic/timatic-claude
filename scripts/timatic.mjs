@@ -297,11 +297,11 @@ function argument(args, flag) {
 }
 
 const commands = {
-  async login(args) {
-    const baseUrl = resolveBaseUrl(argument(args, '--url'));
+  async login([url]) {
+    const baseUrl = resolveBaseUrl(url);
 
     if (!baseUrl) {
-      throw new Error('No Timatic url known. Ask the user for it and pass it with --url https://your-timatic-backend');
+      throw new Error('Not logged in yet: no Timatic url is known. Ask the user which url they open Timatic at, then run this again as: login <url>');
     }
 
     const credentials = await login(baseUrl);

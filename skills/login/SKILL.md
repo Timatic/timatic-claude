@@ -4,14 +4,14 @@ disable-model-invocation: true
 allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" *)
 ---
 
-Set up Timatic for the user.
+Log the user in to Timatic. They are logged in only once the command below prints `Logged in to`; never report success before that.
 
-1. Run this command with a Bash timeout of 300000 ms, because it waits for the user to finish logging in in the browser:
+1. Run this command with a Bash timeout of 300000 ms and in the foreground, because it waits for the user to finish logging in in the browser. If the user already gave their Timatic url, add it as the only argument:
 
    ```
-   node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" login $ARGUMENTS
+   node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" login
    ```
 
-2. If it answers that no Timatic url is known, ask the user for the url they open Timatic at (for example `https://acme.timatic.app`), wait for their answer and run it again with `--url <url>`.
+2. If it answers that no Timatic url is known, ask the user which url they open Timatic at (for example `https://acme.timatic.app`) and stop until they answer. Then run it again with their answer as the argument: `... login https://acme.timatic.app`.
 3. While it waits, tell the user a browser window opened (and show the printed url in case it did not).
-4. Report the outcome in one line. If the output ends with a `Timatic plugin:` notice, follow its instructions now.
+4. Report the outcome in one line: `Logged in to ... as ...` on success, and otherwise the error and what the user can do about it. If the output ends with a `Timatic plugin:` notice, follow its instructions now.

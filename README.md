@@ -7,24 +7,21 @@ ticket.
 
 ## Install
 
-This repository is its own plugin marketplace (`.claude-plugin/marketplace.json`), so Claude Code
-installs it straight from GitHub. Nothing has to be uploaded anywhere. In Claude Code, run these
-one at a time:
-
-```
-/plugin marketplace add Timatic/timatic-claude
-```
-
-```
-/plugin install timatic@timatic
-```
-
-Or from a terminal:
+In a terminal:
 
 ```
 claude plugin marketplace add Timatic/timatic-claude
 claude plugin install timatic@timatic
 ```
+
+Then start Claude Code and log in:
+
+```
+/timatic:login
+```
+
+Nothing is tracked until you have logged in. In a Claude Code session that was already open, run
+`/reload-plugins` first.
 
 Claude Code reads the repository's default branch, and needs access to it: for a private
 repository, your own git credentials must be able to clone it. Run `/plugin marketplace update
@@ -44,16 +41,15 @@ To roll it out to a whole team, add the marketplace and plugin to a project's
 
 The plugin needs `node` 18 or later on your `PATH`.
 
-## First use
+## After logging in
 
-1. Run `/timatic:login`. It asks for your Timatic url (for example `https://api.timatic.example`;
-   set `TIMATIC_URL` to skip the question) and opens your browser. You log in to Timatic with your own account and approve
-   "Claude Code plugin". The plugin gets a token of its own. It expires only after 90 days without
-   use: every use pushes the expiry forward, so while you keep using Claude Code you never have to
-   log in again.
-2. That's it. Tracking runs silently: a repository Timatic maps in its Bitbucket or GitHub
-   integration is tracked on that customer, everything else is not tracked. Use `/timatic:track`
-   to track a folder yourself, or to stop tracking one.
+The plugin gets a token of its own. It expires only after 90 days without use: every use pushes the
+expiry forward, so while you keep using Claude Code you never have to log in again. Set
+`TIMATIC_URL` to skip the question for the url, for example when rolling the plugin out to a team.
+
+Tracking runs silently: a repository Timatic maps in its Bitbucket or GitHub integration is tracked
+on that customer, everything else is not tracked. Use `/timatic:track` to track a folder yourself,
+or to stop tracking one.
 
 ## Business work without a mapping
 
@@ -98,7 +94,7 @@ Whether to track stays personal, so `/timatic:track off` still opts a teammate o
 
 | Command | What it does |
 |---|---|
-| `/timatic:login [--url <url>]` | Set up: ask for the url and log in, or log in again after the token expired |
+| `/timatic:login` | Set up: ask for the url and log in, or log in again after the token expired |
 | `/timatic:logout` | Revoke this installation's token |
 | `/timatic:tracked-prefixes [list\|add\|remove <prefix>]` | Manage the git remote prefixes of business work |
 | `/timatic:track [off\|customer]` | Track the current folder and choose its customer and optional budget, or stop tracking it |
