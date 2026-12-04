@@ -134,7 +134,8 @@ The plugin looks for a Jira style key such as `ABC-123`. When several sources ha
 in this order wins:
 
 1. The last key mentioned in one of your prompts in this session
-2. The git branch of the folder Claude Code runs in, for example `feature/abc-123-login-form`
+2. The session name, for example `ABC-123: login form`
+3. The git branch of the folder Claude Code runs in, for example `feature/abc-123-login-form`
 
 Common look-alikes such as `UTF-8`, `SHA-256` and `ISO-8601` are ignored. For another key format,
 set `ticketPattern` (a JavaScript regular expression) in the repository's `.claude/timatic.json`, or

@@ -49,3 +49,16 @@ test('follows a branch switch', () => {
 
   assert.deepEqual(resolveTicket(session, { branchTicket: 'BR-4' }), { ticket: 'BR-4', ticketSource: 'branch' });
 });
+
+test('takes the ticket from the session title before the branch', () => {
+  assert.deepEqual(
+    resolveTicket({}, { prompt: 'hello', title: 'DK-11: shared package', branchTicket: 'BR-3' }),
+    { ticket: 'DK-11', ticketSource: 'title' },
+  );
+});
+
+test('a ticket from a prompt beats the session title', () => {
+  const session = { ticket: 'ABC-2', ticketSource: 'prompt' };
+
+  assert.deepEqual(resolveTicket(session, { prompt: 'and the tests', title: 'DK-11: shared package' }), session);
+});

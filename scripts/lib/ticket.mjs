@@ -54,20 +54,26 @@ export function ticketFromBranch(cwd, pattern) {
 }
 
 /**
- * Picks the ticket for this turn: one named in a prompt replaces an earlier one, and the branch
- * only fills in when no prompt named one.
+ * Picks the ticket for this turn: one named in a prompt replaces an earlier one, then the session
+ * title (often renamed after the ticket), and the branch only fills in when neither named one.
  *
  * @returns {{ticket: ?string, ticketSource: ?string}}
  */
-export function resolveTicket(session, { prompt, branchTicket, pattern }) {
+export function resolveTicket(session, { prompt, title, branchTicket, pattern }) {
   const fromPrompt = findTicket(prompt, pattern);
 
   if (fromPrompt) {
     return { ticket: fromPrompt, ticketSource: 'prompt' };
   }
 
-  if (session.ticket && session.ticketSource !== 'branch') {
+  if (session.ticket && session.ticketSource !== 'branch' && session.ticketSource !== 'title') {
     return { ticket: session.ticket, ticketSource: session.ticketSource };
+  }
+
+  const fromTitle = findTicket(title, pattern);
+
+  if (fromTitle) {
+    return { ticket: fromTitle, ticketSource: 'title' };
   }
 
   if (branchTicket) {

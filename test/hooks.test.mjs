@@ -53,6 +53,17 @@ test('a later prompt keeps the ticket of an earlier one', () => {
   assert.equal(event.ticket, 'ABC-12');
 });
 
+test('a session titled after a ticket books the prompt on that ticket', () => {
+  const [event] = handleHook('prompt-submitted', {
+    session_id: 's10',
+    cwd: project,
+    prompt: 'set up the shared package',
+    session_title: 'DK-11: shared package and template foundations',
+  }, { branchTicket: null });
+
+  assert.equal(event.ticket, 'DK-11');
+});
+
 test('Claude finishing a response is not a user action and sends nothing', () => {
   assert.throws(() => handleHook('response-completed', { session_id: 's2', cwd: project }), /Unknown hook/);
 });
