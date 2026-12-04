@@ -65,6 +65,7 @@ export function handleHook(name, input, { now = new Date(), branchTicket } = {})
 
   const { ticket, ticketSource } = resolveTicket(session, {
     prompt: name === 'prompt-submitted' ? input.prompt : null,
+    title: session.title,
     branchTicket: branchTicket === undefined ? ticketFromBranch(input.cwd || directory, project.ticketPattern) : branchTicket,
     pattern: project.ticketPattern,
   });
