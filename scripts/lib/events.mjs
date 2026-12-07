@@ -26,9 +26,9 @@ function queuePath() {
 }
 
 /**
- * @param {{eventTypeId: string, userId: number, endedAt: Date, startedAt?: ?Date, project: object, ticket?: ?string, title?: ?string, description?: ?string}} event
+ * @param {{eventTypeId: string, userId: number, endedAt: Date, startedAt?: ?Date, project: object, ticket?: ?string, title?: ?string, description?: ?string, repository?: ?string}} event
  */
-export function buildEvent({ eventTypeId, userId, startedAt, endedAt, project, ticket, title, description }) {
+export function buildEvent({ eventTypeId, userId, startedAt, endedAt, project, ticket, title, description, repository }) {
   const attributes = {
     sourceId: SOURCE_ID,
     eventTypeId,
@@ -62,6 +62,10 @@ export function buildEvent({ eventTypeId, userId, startedAt, endedAt, project, t
 
   if (description) {
     attributes.description = description;
+  }
+
+  if (repository) {
+    attributes.metaData = { repository };
   }
 
   return { data: { type: 'events', attributes } };

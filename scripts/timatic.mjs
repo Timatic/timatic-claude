@@ -4,7 +4,7 @@ import {
   fetchBudget, fetchBudgets, fetchCustomer, fetchCustomers, fetchRepositoryMapping, fetchTicket,
 } from './lib/api.mjs';
 import {
-  findProject, forgetCredentials, gitRemoteUrl, isDesiredTrackedRemote, loadCredentials, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
+  findProject, forgetCredentials, gitRemoteUrl, gitRepositoryName, isDesiredTrackedRemote, loadCredentials, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
   saveTrackedRemotePrefixes, settingsPath, trackedRemotePrefixes, workingDir,
 } from './lib/config.mjs';
 import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, sendEvents } from './lib/events.mjs';
@@ -105,6 +105,7 @@ export function handleHook(name, input, { now = new Date(), branchTicket } = {})
       endedAt: now.toISOString(),
       ticket,
       folder: basename(directory),
+      repository: gitRepositoryName(input.cwd || directory),
     });
   }
 
