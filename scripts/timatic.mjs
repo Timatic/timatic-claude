@@ -262,7 +262,7 @@ async function runHook(name) {
 
     const description = await describe(input.session_id);
 
-    const { unauthorized } = await sendEvents(credentials, events.map((event) => {
+    const { unauthorized, dropped } = await sendEvents(credentials, events.map((event) => {
       const eventDescription = event.description ?? description;
       const folder = event.folder ?? basename(input.cwd ?? '');
 
@@ -274,6 +274,12 @@ async function runHook(name) {
         userId: credentials.user.id,
       });
     }));
+
+    if (process.env.TIMATIC_DEBUG) {
+      for (const message of dropped) {
+        process.stderr.write(`timatic: dropped an event: ${message}\n`);
+      }
+    }
 
     if (unauthorized && !credentials.rejectedAt) {
       saveCredentials({ ...credentials, rejectedAt: new Date().toISOString() });
