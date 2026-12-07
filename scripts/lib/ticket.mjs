@@ -54,31 +54,27 @@ export function ticketFromBranch(cwd, pattern) {
 }
 
 /**
- * Picks the ticket for this turn: one named in a prompt replaces an earlier one, then the session
- * title (often renamed after the ticket), and the branch only fills in when neither named one.
- *
- * @returns {{ticket: ?string, ticketSource: ?string}}
+ * Text that came along with a prompt but was not typed by the user: messages from other agents,
+ * task notifications and quoted assistant answers. A ticket in there is context, not the work.
  */
-export function resolveTicket(session, { prompt, title, branchTicket, pattern }) {
-  const fromPrompt = findTicket(prompt, pattern);
+const NOT_TYPED = /<(agent-message|task-notification|assistant_citations|t3_context)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/g;
 
-  if (fromPrompt) {
-    return { ticket: fromPrompt, ticketSource: 'prompt' };
+export function typedText(prompt) {
+  if (typeof prompt !== 'string' || prompt.startsWith('[T3 Code: the agent')) {
+    return '';
   }
 
-  if (session.ticket && session.ticketSource !== 'branch' && session.ticketSource !== 'title') {
-    return { ticket: session.ticket, ticketSource: session.ticketSource };
-  }
+  return prompt.replace(NOT_TYPED, '');
+}
 
-  const fromTitle = findTicket(title, pattern);
+const BRANCH_COMMAND = /\bgit\b[^\n;&|]*?\b(?:switch|checkout|worktree\s+add)\b[^\n;&|]*/g;
 
-  if (fromTitle) {
-    return { ticket: fromTitle, ticketSource: 'title' };
-  }
+/**
+ * The ticket of a branch or worktree a shell command switches to. Only the text up to that git
+ * command counts, so a branch name kept in a variable still does, and a later commit message not.
+ */
+export function ticketFromGitCommand(command, pattern) {
+  const last = typeof command === 'string' ? [...command.matchAll(BRANCH_COMMAND)].at(-1) : undefined;
 
-  if (branchTicket) {
-    return { ticket: branchTicket, ticketSource: 'branch' };
-  }
-
-  return { ticket: session.ticket ?? null, ticketSource: session.ticketSource ?? null };
+  return last ? findTicket(command.slice(0, last.index + last[0].length).toUpperCase(), pattern) : null;
 }

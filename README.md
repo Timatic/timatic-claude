@@ -130,12 +130,17 @@ login, events are queued (up to 500, for at most 30 days) and sent with the next
 
 ## Ticket detection
 
-The plugin looks for a Jira style key such as `ABC-123`. When several sources have one, the first
-in this order wins:
+The plugin looks for a Jira style key such as `ABC-123`. The session keeps the latest ticket it comes
+across, from:
 
-1. The last key mentioned in one of your prompts in this session
-2. The session name, for example `ABC-123: login form`
-3. The git branch of the folder Claude Code runs in, for example `feature/abc-123-login-form`
+1. The git branch of the folder the session starts in, for example `feature/abc-123-login-form`
+2. The session name, when it changes, for example to `ABC-123: login form`
+3. A prompt you type; the last key in it counts. Text that came along without you typing it
+   (messages from other agents, task notifications, quoted answers) is skipped
+4. A branch or worktree Claude switches to with `git switch`, `git checkout` or `git worktree add`
+5. Your answer to a question Claude asks you, such as which ticket to work on
+
+The branch of a folder Claude moves into later is not read: another session may have switched it.
 
 Common look-alikes such as `UTF-8`, `SHA-256` and `ISO-8601` are ignored. For another key format,
 set `ticketPattern` (a JavaScript regular expression) in the repository's `.claude/timatic.json`, or

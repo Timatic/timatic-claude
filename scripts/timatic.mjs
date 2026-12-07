@@ -11,7 +11,7 @@ import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, sendEvents } from './lib/e
 import { login, logout } from './lib/oauth.mjs';
 import { loadSession, pruneSessions, saveSession } from './lib/session.mjs';
 import { recentPrompts, rememberPrompt, summarize, SUMMARIZING_ENV, summaryKey } from './lib/summary.mjs';
-import { resolveTicket, ticketFromBranch } from './lib/ticket.mjs';
+import { findTicket, ticketFromBranch, ticketFromGitCommand, typedText } from './lib/ticket.mjs';
 
 async function readStdin() {
   if (process.stdin.isTTY) {
@@ -59,25 +59,35 @@ export function handleHook(name, input, { now = new Date(), branchTicket } = {})
   const { directory, config } = findProject(input.cwd);
   const project = config ?? {};
 
-  if (typeof input.session_title === 'string' && input.session_title.trim() !== '') {
-    session.title = input.session_title.trim();
+  const pattern = project.ticketPattern;
+  const title = typeof input.session_title === 'string' ? input.session_title.trim() : '';
+
+  // Each ticket the session itself comes across replaces the one before. The branch is only read
+  // where the session starts: the folder Claude moves into later may be switched by another session.
+  const seenTickets = [
+    name === 'session-start' ? (branchTicket === undefined ? ticketFromBranch(input.cwd || directory, pattern) : branchTicket) : null,
+    title !== '' && title !== session.title ? findTicket(title, pattern) : null,
+    name === 'prompt-submitted' ? findTicket(typedText(input.prompt), pattern) : null,
+    name === 'question-answered' ? findTicket(Object.values(input.tool_response?.answers ?? {}).join('\n'), pattern) : null,
+    name === 'command-run' ? ticketFromGitCommand(input.tool_input?.command, pattern) : null,
+  ].filter(Boolean);
+
+  if (title !== '') {
+    session.title = title;
   }
 
-  const { ticket, ticketSource } = resolveTicket(session, {
-    prompt: name === 'prompt-submitted' ? input.prompt : null,
-    title: session.title,
-    branchTicket: branchTicket === undefined ? ticketFromBranch(input.cwd || directory, project.ticketPattern) : branchTicket,
-    pattern: project.ticketPattern,
-  });
+  if (seenTickets.length > 0) {
+    session.ticket = seenTickets.at(-1);
+  }
 
-  session.ticket = ticket;
-  session.ticketSource = ticketSource;
+  const ticket = session.ticket ?? null;
 
   let eventTypeId = null;
   let startedAt = null;
 
   switch (name) {
     case 'session-start':
+    case 'command-run':
       break;
     case 'prompt-submitted':
       // No start: Timatic estimates the time spent writing the prompt itself.

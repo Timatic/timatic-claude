@@ -83,12 +83,42 @@ test('an answered question spans the time the user took to answer', () => {
   assert.equal(event.startedAt.toISOString(), '2026-10-15T10:00:00.000Z');
 });
 
-test('the ticket comes from the git branch when the prompt names none', () => {
+test('the ticket comes from the git branch the session starts in', () => {
   execFileSync('git', ['init', '-q', '-b', 'TIM-77-export'], { cwd: project });
+  handleHook('session-start', { session_id: 's4', cwd: project });
 
   const [event] = handleHook('prompt-submitted', { session_id: 's4', cwd: project, prompt: 'Add a csv export' });
 
   assert.equal(event.ticket, 'TIM-77');
+});
+
+test('a branch another session switched to in a folder Claude moved into is not read', () => {
+  const repository = join(project, 'api');
+  mkdirSync(repository);
+  execFileSync('git', ['init', '-q', '-b', 'feature/dk-22-glossary'], { cwd: repository });
+  handleHook('session-start', { session_id: 's13', cwd: project });
+
+  const [event] = handleHook('prompt-submitted', { session_id: 's13', cwd: repository, prompt: 'which IP is whitelisted?' });
+
+  assert.equal(event.ticket, null);
+});
+
+test('the latest ticket the session comes across wins', () => {
+  handleHook('session-start', { session_id: 's14', cwd: project, session_title: 'DK-26: api to api' }, { branchTicket: null });
+  handleHook('command-run', { session_id: 's14', cwd: project, tool_input: { command: 'git switch -c feature/dk-22-glossary' } });
+  const [afterBranch] = handleHook('prompt-submitted', { session_id: 's14', cwd: project, prompt: 'go on', session_title: 'DK-26: api to api' });
+
+  handleHook('question-asked', { session_id: 's14', cwd: project, tool_use_id: 't1' });
+  const [afterAnswer] = handleHook('question-answered', {
+    session_id: 's14',
+    cwd: project,
+    tool_use_id: 't1',
+    tool_response: { answers: { 'Which ticket? Your branch belongs to DK-22.': 'DK-24' } },
+  });
+
+  const [afterRename] = handleHook('prompt-submitted', { session_id: 's14', cwd: project, prompt: 'go on', session_title: 'DK-30: rename' });
+
+  assert.deepEqual([afterBranch.ticket, afterAnswer.ticket, afterRename.ticket], ['DK-22', 'DK-24', 'DK-30']);
 });
 
 test('the hook posts the event to Timatic and stays silent', async () => {
