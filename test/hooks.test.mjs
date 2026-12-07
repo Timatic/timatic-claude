@@ -186,7 +186,7 @@ test('an event in a git repository names that repository', () => {
 
   const [event] = handleHook('prompt-submitted', { session_id: 's11', cwd: repository, prompt: 'hi' }, { branchTicket: null });
 
-  assert.equal(event.repository, 'acme/api');
+  assert.equal(event.remote, 'github.com/acme/api');
 });
 
 test('nothing is sent from a folder the user declined', () => {

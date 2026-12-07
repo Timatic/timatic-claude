@@ -116,7 +116,8 @@ Each event carries:
 - `title`: `Claude Code: <folder name>`
 - `description`: the session name, as set with `/rename`, or else a summary of your prompts of the
   last 15 minutes
-- `metaData.repository`: the git repository's origin as `owner/name`, for a folder inside a git repository
+- `metaData`: for a folder inside a git repository, its origin as `repository` (`owner/name`), `host`
+  and `repositoryUrl`
 
 Your prompt text and Claude's responses are **not** sent to Timatic. Prompts are searched locally
 for a ticket key. When the session has no name, the plugin asks Claude Code itself

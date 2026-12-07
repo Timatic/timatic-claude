@@ -29,8 +29,12 @@ test('only sends what the project config sets', () => {
   assert.equal('metaData' in attributes, false);
 });
 
-test('sends the repository as meta data', () => {
-  assert.deepEqual(event({ repository: 'acme/api' }).data.attributes.metaData, { repository: 'acme/api' });
+test('sends the repository, its host and its url as meta data', () => {
+  assert.deepEqual(event({ remote: 'github.com/acme/api' }).data.attributes.metaData, {
+    repository: 'acme/api',
+    host: 'github.com',
+    repositoryUrl: 'https://github.com/acme/api',
+  });
 });
 
 test('keeps an event when Timatic cannot be reached and delivers it later', async () => {

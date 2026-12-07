@@ -145,13 +145,6 @@ export function normalizeGitRemote(url) {
 }
 
 /**
- * The repository's origin as owner/name, the way the git integrations name it in their events.
- */
-export function gitRepositoryName(directory) {
-  return normalizeGitRemote(gitRemoteUrl(directory) ?? '')?.replace(/^[^/]+\//, '') ?? null;
-}
-
-/**
  * Remotes under one of these prefixes hold work that must be tracked, so the user is asked for a
  * customer when Timatic has no mapping. The organisation rolls them out in settings.json (via MDM),
  * in the host/path form of normalizeGitRemote.
