@@ -36,7 +36,23 @@ export function findTicket(text, pattern) {
 
 /**
  * Branches are commonly named after their ticket, as in feature/ABC-123-short-title, and often in
- * lower case, so the key is matched case insensitively. A detached head has no branch to read.
+ * lower case. The key starts a part of the name, so words and versions further on
+ * (laravel-api-foundation-3, release-6.0.1) are not taken for one.
+ */
+export function ticketInBranch(branch, pattern) {
+  if (typeof branch !== 'string') {
+    return null;
+  }
+
+  const keyStartingAPart = new RegExp(`(?:^|/)(${compile(pattern).source})(?=[-_/]|$)`, 'g');
+
+  return [...branch.toUpperCase().matchAll(keyStartingAPart)]
+    .map((match) => match[1])
+    .find((key) => !NOT_A_TICKET.test(key)) ?? null;
+}
+
+/**
+ * A detached head has no branch to read.
  */
 export function ticketFromBranch(cwd, pattern) {
   try {
@@ -47,7 +63,7 @@ export function ticketFromBranch(cwd, pattern) {
       timeout: 2000,
     }).trim();
 
-    return findTicket(branch.toUpperCase(), pattern);
+    return ticketInBranch(branch, pattern);
   } catch {
     return null;
   }
@@ -67,14 +83,27 @@ export function typedText(prompt) {
   return prompt.replace(NOT_TYPED, '');
 }
 
-const BRANCH_COMMAND = /\bgit\b[^\n;&|]*?\b(?:switch|checkout|worktree\s+add)\b[^\n;&|]*/g;
+const BRANCH_COMMAND = /\bgit\b[^\n;&|]*?\b(switch|checkout|worktree\s+add)\b([^\n;&|]*)/g;
 
 /**
- * The ticket of a branch or worktree a shell command switches to. Only the text up to that git
- * command counts, so a branch name kept in a variable still does, and a later commit message not.
+ * The ticket of the last branch or worktree a shell command switches to. Only the branch name is
+ * read, case insensitively, and one kept in a variable is looked up where the command sets it.
  */
 export function ticketFromGitCommand(command, pattern) {
-  const last = typeof command === 'string' ? [...command.matchAll(BRANCH_COMMAND)].at(-1) : undefined;
+  if (typeof command !== 'string') {
+    return null;
+  }
 
-  return last ? findTicket(command.slice(0, last.index + last[0].length).toUpperCase(), pattern) : null;
+  const tickets = [...command.matchAll(BRANCH_COMMAND)].map(([, action, rest]) => {
+    const args = rest.trim().split(/\s+/).map((arg) => arg.replace(/^["']|["']$/g, ''));
+    const flag = args.findIndex((arg) => /^-[bcBC]$/.test(arg));
+    const positional = args.filter((arg) => !arg.startsWith('-'));
+    const branch = flag !== -1 ? args[flag + 1] : positional[action.startsWith('worktree') ? 1 : 0];
+    const variable = branch?.match(/^\$\{?(\w+)\}?$/)?.[1];
+    const name = variable ? command.match(new RegExp(`\\b${variable}=["']?([^\\s"';&|]+)`))?.[1] : branch;
+
+    return ticketInBranch(name, pattern);
+  });
+
+  return tickets.filter(Boolean).at(-1) ?? null;
 }

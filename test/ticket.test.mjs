@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { findTicket, ticketFromBranch, ticketFromGitCommand, typedText } from '../scripts/lib/ticket.mjs';
+import { findTicket, ticketFromBranch, ticketInBranch, ticketFromGitCommand, typedText } from '../scripts/lib/ticket.mjs';
 
 test('finds the last ticket key in a text', () => {
   assert.equal(findTicket('Do it like TIM-12, but for TIM-345 please'), 'TIM-345');
@@ -28,6 +28,12 @@ test('reads the ticket from the git branch, also in lower case', () => {
   assert.equal(ticketFromBranch(repository), 'ABC-123');
 });
 
+test('takes the key that starts a part of the branch name, not a word or version further on', () => {
+  assert.equal(ticketInBranch('feature/dk-24-release-6.0.1'), 'DK-24');
+  assert.equal(ticketInBranch('chore/laravel-api-foundation-3'), null);
+  assert.equal(ticketInBranch('build/release-0.3.2'), null);
+});
+
 test('finds no branch ticket outside a git repository', () => {
   assert.equal(ticketFromBranch(mkdtempSync(join(tmpdir(), 'timatic-nogit-'))), null);
 });
@@ -44,4 +50,5 @@ test('reads the ticket of the branch a git command switches to', () => {
   assert.equal(ticketFromGitCommand('B=feature/DK-24-cleanup\ngit -C $r worktree add --quiet -b $B "$W" origin/main'), 'DK-24');
   assert.equal(ticketFromGitCommand('git checkout -b fix/dk-3-x && git commit -m "like DK-9"'), 'DK-3');
   assert.equal(ticketFromGitCommand('git status && echo DK-5'), null);
+  assert.equal(ticketFromGitCommand('git worktree add -q --no-track -b fix/12-ticket-van-de-sessie ../timatic-claude-12 origin/main'), null);
 });

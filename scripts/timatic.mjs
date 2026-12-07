@@ -54,22 +54,31 @@ const MAX_HELD_EVENTS = 20;
  * @returns {Array<object>}
  */
 export function handleHook(name, input, { now = new Date(), branchTicket } = {}) {
-  const sessionId = input.session_id;
-  const session = loadSession(sessionId);
   const { directory, config } = findProject(input.cwd);
   const project = config ?? {};
-
   const pattern = project.ticketPattern;
+  const gitTicket = name === 'command-run' ? ticketFromGitCommand(input.tool_input?.command, pattern) : null;
+
+  // Runs on every shell command, next to the other hooks of the session, so it only writes when it has to.
+  if (name === 'command-run' && gitTicket === null) {
+    return [];
+  }
+
+  const sessionId = input.session_id;
+  const session = loadSession(sessionId);
+
   const title = typeof input.session_title === 'string' ? input.session_title.trim() : '';
 
   // Each ticket the session itself comes across replaces the one before. The branch is only read
-  // where the session starts: the folder Claude moves into later may be switched by another session.
+  // where the session starts: the folder Claude moves into later may be switched by another session,
+  // and a compacted or resumed session may by then run in such a folder.
+  const startsFresh = name === 'session-start' && (input.source ?? 'startup') === 'startup';
   const seenTickets = [
-    name === 'session-start' ? (branchTicket === undefined ? ticketFromBranch(input.cwd || directory, pattern) : branchTicket) : null,
+    startsFresh ? (branchTicket === undefined ? ticketFromBranch(input.cwd || directory, pattern) : branchTicket) : null,
     title !== '' && title !== session.title ? findTicket(title, pattern) : null,
     name === 'prompt-submitted' ? findTicket(typedText(input.prompt), pattern) : null,
     name === 'question-answered' ? findTicket(Object.values(input.tool_response?.answers ?? {}).join('\n'), pattern) : null,
-    name === 'command-run' ? ticketFromGitCommand(input.tool_input?.command, pattern) : null,
+    gitTicket,
   ].filter(Boolean);
 
   if (title !== '') {

@@ -103,6 +103,16 @@ test('a branch another session switched to in a folder Claude moved into is not 
   assert.equal(event.ticket, null);
 });
 
+test('a compacted session does not read the branch of the folder it moved into', () => {
+  handleHook('prompt-submitted', { session_id: 's15', cwd: project, prompt: 'work on DK-24' });
+
+  handleHook('session-start', { session_id: 's15', cwd: project, source: 'compact' }, { branchTicket: 'DK-22' });
+
+  const [event] = handleHook('prompt-submitted', { session_id: 's15', cwd: project, prompt: 'go on' });
+
+  assert.equal(event.ticket, 'DK-24');
+});
+
 test('the latest ticket the session comes across wins', () => {
   handleHook('session-start', { session_id: 's14', cwd: project, session_title: 'DK-26: api to api' }, { branchTicket: null });
   handleHook('command-run', { session_id: 's14', cwd: project, tool_input: { command: 'git switch -c feature/dk-22-glossary' } });
