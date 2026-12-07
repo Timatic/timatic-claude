@@ -178,6 +178,17 @@ test('a subfolder follows the choice made for its parent', () => {
   assert.equal(event.project.customerId, 7);
 });
 
+test('an event in a git repository names that repository', () => {
+  const repository = mkdtempSync(join(tmpdir(), 'timatic-git-'));
+  execFileSync('git', ['init', '-q'], { cwd: repository });
+  execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:acme/api.git'], { cwd: repository });
+  saveProject(repository, { tracked: true, customerId: 7 });
+
+  const [event] = handleHook('prompt-submitted', { session_id: 's11', cwd: repository, prompt: 'hi' }, { branchTicket: null });
+
+  assert.equal(event.remote, 'github.com/acme/api');
+});
+
 test('nothing is sent from a folder the user declined', () => {
   saveProject(project, { tracked: false });
 

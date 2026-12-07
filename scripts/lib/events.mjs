@@ -26,9 +26,9 @@ function queuePath() {
 }
 
 /**
- * @param {{eventTypeId: string, userId: number, endedAt: Date, startedAt?: ?Date, project: object, ticket?: ?string, title?: ?string, description?: ?string}} event
+ * @param {{eventTypeId: string, userId: number, endedAt: Date, startedAt?: ?Date, project: object, ticket?: ?string, title?: ?string, description?: ?string, remote?: ?string}} event
  */
-export function buildEvent({ eventTypeId, userId, startedAt, endedAt, project, ticket, title, description }) {
+export function buildEvent({ eventTypeId, userId, startedAt, endedAt, project, ticket, title, description, remote }) {
   const attributes = {
     sourceId: SOURCE_ID,
     eventTypeId,
@@ -62,6 +62,12 @@ export function buildEvent({ eventTypeId, userId, startedAt, endedAt, project, t
 
   if (description) {
     attributes.description = description;
+  }
+
+  // The remote is host/owner/name, see normalizeGitRemote.
+  if (remote) {
+    const [host, ...path] = remote.split('/');
+    attributes.metaData = { repository: path.join('/'), host, repositoryUrl: `https://${remote}` };
   }
 
   return { data: { type: 'events', attributes } };
