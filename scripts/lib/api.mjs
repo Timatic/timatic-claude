@@ -48,6 +48,29 @@ export async function request(baseUrl, path, { method = 'GET', token, body } = {
   return json;
 }
 
+const POSTABLE_PATHS = ['/entries', '/events'];
+
+/**
+ * A request an agent composed. The path is untrusted, so it may only read, or book hours and
+ * events, and only on the host the token was issued by: the token must never reach another one.
+ */
+export async function requestForAgent({ baseUrl, token }, method, path, body) {
+  const base = new URL(baseUrl);
+  const url = path.startsWith('/') ? new URL(`${baseUrl}${path}`) : null;
+
+  if (url?.origin !== base.origin) {
+    throw new ApiError(0, `"${path}" is not a path of the Timatic api; start it with a slash.`);
+  }
+
+  const pathWithinApi = url.pathname.slice(base.pathname.replace(/\/$/, '').length);
+
+  if (method !== 'GET' && !(method === 'POST' && POSTABLE_PATHS.includes(pathWithinApi))) {
+    throw new ApiError(0, `Only GET, and POST to ${POSTABLE_PATHS.join(' or ')}, are allowed; not ${method} ${pathWithinApi}.`);
+  }
+
+  return request(baseUrl, path, { method, token, body });
+}
+
 /**
  * Every resource behind a json:api index, following its pagination.
  */
