@@ -103,15 +103,17 @@ Whether to track stays personal, so `/timatic:track off` still opts a teammate o
 
 The plugin brings an MCP server, so Claude can look things up in Timatic and book your hours with
 the login of the plugin, for example "which suggestions do I have for last Monday?" or "book this
-morning on ticket TIC-1". It offers two tools:
+morning on ticket TIC-1". It offers four tools:
 
 | Tool | What it does |
 |---|---|
+| `mcp__plugin_timatic_timatic__endpoints` | List what Timatic offers, with the filters and fields of each path, from Timatic's own api description |
 | `mcp__plugin_timatic_timatic__get` | Read any path of the Timatic api you may see |
 | `mcp__plugin_timatic_timatic__post` | Book hours (`/entries`) or record work (`/events`); nothing else can be written |
+| `mcp__plugin_timatic_timatic__export` | Have Timatic mail you an export; Claude Code asks you before every call, in every permission mode |
 
 Whose hours you may book is decided by Timatic, as in the app. The token is only ever sent to the
-Timatic you logged in to.
+Timatic you logged in to, and nothing that makes Timatic send mail happens without your yes.
 
 ## What is sent
 
