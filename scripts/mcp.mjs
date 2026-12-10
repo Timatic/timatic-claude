@@ -138,7 +138,7 @@ serveStdio(() => {
       parameters: z.record(z.string(), z.union([z.string(), z.number()])).describe('For example {"exportType": "...", "year": 2026, "month": 11}'),
     }),
     annotations: { readOnlyHint: false, destructiveHint: false },
-    // Claude Code prompts a person on every call of a tool marked this way, whatever the permission mode.
+    // Claude Code prompts a person on every call of a tool marked this way, also in auto mode, and denies it when nobody can answer.
     _meta: { 'anthropic/requiresUserInteraction': true },
   }, ({ parameters }) => answer((credentials) => requestForAgent(
     credentials,

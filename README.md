@@ -110,10 +110,11 @@ morning on ticket TIC-1". It offers four tools:
 | `mcp__plugin_timatic_timatic__endpoints` | List what Timatic offers, with the filters and fields of each path, from Timatic's own api description |
 | `mcp__plugin_timatic_timatic__get` | Read any path of the Timatic api you may see |
 | `mcp__plugin_timatic_timatic__post` | Book hours (`/entries`) or record work (`/events`); nothing else can be written |
-| `mcp__plugin_timatic_timatic__export` | Have Timatic mail you an export; Claude Code asks you before every call, in every permission mode |
+| `mcp__plugin_timatic_timatic__export` | Have Timatic mail you an export; Claude Code asks you before every call, also in auto mode, and refuses when nobody can answer |
 
 Whose hours you may book is decided by Timatic, as in the app. The token is only ever sent to the
-Timatic you logged in to, and nothing that makes Timatic send mail happens without your yes.
+Timatic you logged in to. A read cannot make Timatic send mail; only the export tool can, and
+asking you first is Claude Code's part, which the plugin requests for that tool.
 
 ## What is sent
 
