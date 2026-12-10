@@ -39,7 +39,7 @@ To roll it out to a whole team, add the marketplace and plugin to a project's
 }
 ```
 
-The plugin needs `node` 18 or later on your `PATH`.
+The plugin needs `node` 20 or later on your `PATH`.
 
 ## After logging in
 
@@ -98,6 +98,23 @@ Whether to track stays personal, so `/timatic:track off` still opts a teammate o
 | `/timatic:logout` | Revoke this installation's token |
 | `/timatic:tracked-prefixes [list\|add\|remove <prefix>]` | Manage the git remote prefixes of business work |
 | `/timatic:track [off\|customer]` | Track the current folder and choose its customer and optional budget, or stop tracking it |
+
+## Reading and booking from a session
+
+The plugin brings an MCP server, so Claude can look things up in Timatic and book your hours with
+the login of the plugin, for example "which suggestions do I have for last Monday?" or "book this
+morning on ticket TIC-1". It offers four tools:
+
+| Tool | What it does |
+|---|---|
+| `mcp__plugin_timatic_timatic__endpoints` | List what Timatic offers, with the filters and fields of each path, from Timatic's own api description |
+| `mcp__plugin_timatic_timatic__get` | Read any path of the Timatic api you may see |
+| `mcp__plugin_timatic_timatic__post` | Book hours (`/entries`) or record work (`/events`); nothing else can be written |
+| `mcp__plugin_timatic_timatic__export` | Have Timatic mail you an export; Claude Code asks you before every call, also in auto mode, and refuses when nobody can answer |
+
+Whose hours you may book is decided by Timatic, as in the app. The token is only ever sent to the
+Timatic you logged in to. A read cannot make Timatic send mail; only the export tool can, and
+asking you first is Claude Code's part, which the plugin requests for that tool.
 
 ## What is sent
 
@@ -171,8 +188,11 @@ Set `TIMATIC_DEBUG=1` to see hook errors on stderr.
 ## Development
 
 ```
+npm install
 npm test
 claude --plugin-dir .
 ```
 
-The plugin has no dependencies. Everything runs through `scripts/timatic.mjs`.
+The hooks and commands run through `scripts/timatic.mjs` and need no dependencies, so tracking
+keeps working when an install fails. Only the MCP server, `scripts/mcp.mjs`, uses the MCP SDK;
+Claude Code installs it from `package-lock.json` when it installs or updates the plugin.

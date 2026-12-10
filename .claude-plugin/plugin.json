@@ -9,5 +9,11 @@
   },
   "repository": "https://github.com/Timatic/timatic-claude",
   "license": "MIT",
-  "keywords": ["timatic", "time-tracking", "hooks"]
+  "keywords": ["timatic", "time-tracking", "hooks"],
+  "mcpServers": {
+    "timatic": {
+      "command": "node",
+      "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/mcp.mjs"]
+    }
+  }
 }
