@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
@@ -178,6 +178,24 @@ test('a folder below a declined folder is not declined', () => {
   execFileSync('git', ['init', '-q'], { cwd: repository });
 
   assert.equal(findProject(repository).config, null);
+});
+
+test('a folder below a declined folder stays undecided when a folder above that is tracked', () => {
+  const declined = join(project, 'private');
+  const subfolder = join(declined, 'notes');
+  mkdirSync(subfolder, { recursive: true });
+  saveProject(declined, { tracked: false });
+
+  assert.equal(findProject(subfolder).config, null);
+});
+
+test('the session start warns about a tracked folder that no longer exists', () => {
+  saveCredentials({ baseUrl: 'http://127.0.0.1:9', token: 't', user: { id: 1, fullName: 'T', email: 't@x' } });
+  const moved = mkdtempSync(join(tmpdir(), 'timatic-moved-'));
+  saveProject(moved, { tracked: true, customerId: 7 });
+  rmSync(moved, { recursive: true });
+
+  assert.equal(sessionStartWarning({ cwd: project }), `Timatic: ${moved} is tracked but no longer exists; run /timatic:track where it moved to.`);
 });
 
 test('the session start only suggests logging in before Timatic is set up', async () => {

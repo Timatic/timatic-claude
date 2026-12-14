@@ -1,10 +1,11 @@
 #!/usr/bin/env node
+import { existsSync } from 'node:fs';
 import { basename } from 'node:path';
 import {
   fetchBudget, fetchBudgets, fetchCustomer, fetchCustomers, fetchRepositoryMapping, fetchTicket,
 } from './lib/api.mjs';
 import {
-  findProject, forgetCredentials, gitRemoteUrl, isDesiredTrackedRemote, loadCredentials, normalizeGitRemote, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
+  findProject, forgetCredentials, gitRemoteUrl, isDesiredTrackedRemote, loadCredentials, loadProjects, normalizeGitRemote, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
   saveTrackedRemotePrefixes, settingsPath, trackedRemotePrefixes, workingDir,
 } from './lib/config.mjs';
 import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, queuedCount, sendEvents, takeDeliveryProblem } from './lib/events.mjs';
@@ -185,6 +186,13 @@ export function sessionStartWarning(input) {
 
   if (credentials.rejectedAt) {
     return `Timatic: the login expired; ${queuedCount()} event(s) wait until you run /timatic:login.`;
+  }
+
+  const movedFolder = Object.entries(loadProjects())
+    .find(([key, project]) => project.tracked && key.startsWith('/') && !existsSync(key))?.[0];
+
+  if (movedFolder) {
+    return `Timatic: ${movedFolder} is tracked but no longer exists; run /timatic:track where it moved to.`;
   }
 
   const problem = takeDeliveryProblem();

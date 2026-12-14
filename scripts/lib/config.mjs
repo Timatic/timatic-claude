@@ -214,8 +214,11 @@ export function findProject(cwd) {
   for (let directory = start; ; directory = dirname(directory)) {
     const shared = readJson(sharedConfigPath(directory));
     // Entries saved before they were keyed by remote still count.
-    const stored = (directory === root && projects[rootKey]) || projects[directory];
-    const personal = stored?.tracked === false && directory !== start && directory !== root ? undefined : stored;
+    const personal = (directory === root && projects[rootKey]) || projects[directory];
+
+    if (personal?.tracked === false && directory !== start && directory !== root) {
+      return { directory: start, config: null };
+    }
 
     if (shared) {
 
