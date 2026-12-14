@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { request } from './api.mjs';
-import { dataDir, readJson, writeJson } from './store.mjs';
+import { dataDir, readJson, removeFile, writeJson } from './store.mjs';
 
 export const SOURCE_ID = 'claude_code';
 
@@ -23,6 +23,10 @@ const QUEUE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
 
 function queuePath() {
   return join(dataDir(), 'queue.json');
+}
+
+function deliveryProblemPath() {
+  return join(dataDir(), 'delivery-problem.json');
 }
 
 /**
@@ -97,6 +101,7 @@ export async function sendEvents(credentials, events, now = Date.now()) {
   let sent = 0;
   let unreachable = false;
   let unauthorized = false;
+  let lastError = null;
 
   for (const item of pending) {
     if (unreachable) {
@@ -108,6 +113,8 @@ export async function sendEvents(credentials, events, now = Date.now()) {
       await request(credentials.baseUrl, '/events', { method: 'POST', token: credentials.token, body: item.body });
       sent++;
     } catch (error) {
+      lastError = error.message;
+
       if (isRetryable(error)) {
         remaining.push(item);
         unreachable = true;
@@ -122,7 +129,33 @@ export async function sendEvents(credentials, events, now = Date.now()) {
     writeJson(queuePath(), remaining.slice(-QUEUE_LIMIT));
   }
 
+  recordDeliveryProblem(dropped.length, remaining.length, lastError);
+
   return { sent, queued: remaining.length, dropped, unauthorized };
+}
+
+/**
+ * @returns {?{dropped: number, queued: number, error: string}}
+ */
+export function takeDeliveryProblem() {
+  const problem = readJson(deliveryProblemPath());
+
+  if (problem) {
+    recordDeliveryProblem(-problem.dropped, problem.queued, null);
+  }
+
+  return problem;
+}
+
+function recordDeliveryProblem(newlyDropped, queued, error) {
+  const previous = readJson(deliveryProblemPath());
+  const dropped = (previous?.dropped ?? 0) + newlyDropped;
+
+  if (dropped > 0 || queued > 0) {
+    writeJson(deliveryProblemPath(), { dropped, queued, error: error ?? previous?.error });
+  } else {
+    removeFile(deliveryProblemPath());
+  }
 }
 
 /**

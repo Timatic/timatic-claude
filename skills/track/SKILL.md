@@ -4,7 +4,7 @@ argument-hint: "[off|customer name]"
 allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" track*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" suggest*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" customers*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" set-customer*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" budgets), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" set-budget*)
 ---
 
-Set up tracking for the folder Claude Code runs in. The choices apply to every folder below this one, unless a subfolder has its own. Whether to track is saved in the plugin's own data, not in the repository.
+Set up tracking for the folder Claude Code runs in. Tracking applies to every folder below this one, unless a subfolder has its own choice; turning it off applies to this folder only. Whether to track is saved in the plugin's own data, not in the repository.
 
 Whenever an event names a ticket that is mapped in Timatic (for Jira: the project is mapped to a customer), Timatic books it on that ticket's customer and budget, whatever is chosen here. The choice here covers everything else.
 
