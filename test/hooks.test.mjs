@@ -154,6 +154,15 @@ test('the session start has Claude ask for a customer for business work Timatic 
   assert.match(result.stdout, /node "\/plugin\/scripts\/timatic.mjs" track off/);
 });
 
+test('a folder below a declined folder is not declined', () => {
+  saveProject(project, { tracked: false });
+  const repository = join(project, 'api');
+  mkdirSync(repository);
+  execFileSync('git', ['init', '-q'], { cwd: repository });
+
+  assert.equal(findProject(repository).config, null);
+});
+
 test('the session start only suggests logging in before Timatic is set up', async () => {
   const undecided = mkdtempSync(join(tmpdir(), 'timatic-bare-'));
 

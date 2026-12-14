@@ -63,8 +63,8 @@ export function normalizeBaseUrl(url) {
 
 /**
  * Whether a folder is tracked, and on which customer, is remembered in the plugin's own data: per
- * git remote for a repository, per folder otherwise. A choice applies to every folder below it, so
- * the closest one wins.
+ * git remote for a repository, per folder otherwise. Tracking a folder applies to every folder below
+ * it, so the closest one wins; declining one applies to that folder only.
  *
  * @typedef {{tracked: boolean, customerId?: ?number, customerName?: string, budgetId?: ?number, budgetTitle?: ?string, isInternal?: boolean, ticketPattern?: string, decidedAt?: string}} ProjectConfig
  */
@@ -214,7 +214,8 @@ export function findProject(cwd) {
   for (let directory = start; ; directory = dirname(directory)) {
     const shared = readJson(sharedConfigPath(directory));
     // Entries saved before they were keyed by remote still count.
-    const personal = (directory === root && projects[rootKey]) || projects[directory];
+    const stored = (directory === root && projects[rootKey]) || projects[directory];
+    const personal = stored?.tracked === false && directory !== start && directory !== root ? undefined : stored;
 
     if (shared) {
 

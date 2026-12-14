@@ -49,7 +49,8 @@ expiry forward, so while you keep using Claude Code you never have to log in aga
 
 Tracking runs silently: a repository Timatic maps in its Bitbucket or GitHub integration is tracked
 on that customer, everything else is not tracked. Use `/timatic:track` to track a folder yourself,
-or to stop tracking one.
+or to stop tracking one. Tracking a folder covers the folders below it; stopping covers only the
+folder itself.
 
 ## Business work without a mapping
 
