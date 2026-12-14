@@ -112,7 +112,8 @@ serveStdio(() => {
 
   server.registerTool('get', {
     title: 'Read from Timatic',
-    description: `Read anything the logged-in user may see in Timatic, such as /entry-suggestions, /entries, /customers and /budgets. ${JSON_API}`,
+    description: `Read anything the logged-in user may see in Timatic, such as /entry-suggestions, /entries, /customers and /budgets. ${JSON_API} `
+      + 'A date filter needs an operator, as in filter[date][gte]=2026-12-08&filter[date][lte]=2026-12-08; one without an operator is ignored and returns every day.',
     inputSchema: z.object({
       path: z.string().describe('Path with query string, for example /entry-suggestions?filter[date][gte]=2026-12-08&filter[date][lte]=2026-12-08&include=activities'),
     }),
@@ -122,7 +123,12 @@ serveStdio(() => {
   server.registerTool('post', {
     title: 'Book in Timatic',
     description: `Book hours (/entries) or record work (/events) for the logged-in user. Nothing else can be written. Confirm the booking with the user first. ${JSON_API} `
-      + 'An entry also needs one settlement: budgetId, isInternal: true or isPaidPerHour: true. Its entrySuggestionId books that suggestion.',
+      + 'An entry also needs one settlement: budgetId, isInternal: true or isPaidPerHour: true. '
+      + 'To book a suggestion, read it with include=activities,ticket. It has no times of its own: post one entry per activity, '
+      + 'with the startedAt and endedAt of that activity and the id of the suggestion as entrySuggestionId. Take customerId and the ticket '
+      + '(ticketId, ticketNumber, ticketType, and title as ticketTitle) from the suggestion, the description from its first activity, '
+      + 'entryType "regular", hasOvertime and hasCustomerOvertime false. Settlement: isInternal: true when the first activity is '
+      + 'internal, otherwise the budgetId of the suggestion, or isPaidPerHour: true when it has none.',
     inputSchema: z.object({
       path: z.string().describe(POSTABLE_PATHS.join(' or ')),
       body: z.record(z.string(), z.unknown()).describe('The json:api document, for example {"data": {"type": "entries", "attributes": {...}}}'),
