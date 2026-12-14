@@ -13,5 +13,7 @@ test('names a repository the same whether it was cloned over ssh or https', () =
   assert.equal(normalizeGitRemote('ssh://git@bitbucket.org:22/acme/shop.git'), 'bitbucket.org/acme/shop');
   assert.equal(normalizeGitRemote('https://user@Bitbucket.org/acme/shop.git'), 'bitbucket.org/acme/shop');
   assert.equal(normalizeGitRemote('https://github.com/acme/shop/'), 'github.com/acme/shop');
+  assert.equal(normalizeGitRemote('git@ssh.bitbucket.org:acme/shop.git'), 'bitbucket.org/acme/shop');
+  assert.equal(normalizeGitRemote('ssh://git@ssh.github.com:443/acme/shop.git'), 'github.com/acme/shop');
   assert.equal(normalizeGitRemote('not a remote'), null);
 });
