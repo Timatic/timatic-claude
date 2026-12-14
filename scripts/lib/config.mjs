@@ -127,6 +127,8 @@ export function gitRemoteUrl(directory) {
  * The same repository as host/path, whether it was cloned over ssh or https, so a personal choice
  * follows it to every clone and every device.
  */
+const SSH_HOST_ALIASES = { 'ssh.bitbucket.org': 'bitbucket.org', 'ssh.github.com': 'github.com' };
+
 export function normalizeGitRemote(url) {
   // The scp-like form git@host:owner/repo has no scheme, so URL cannot read it.
   const scpLike = /^[\w.-]+@([^:/]+):(?!\/\/)(.+)$/.exec(url);
@@ -141,7 +143,9 @@ export function normalizeGitRemote(url) {
 
   path = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '');
 
-  return host && path.includes('/') ? `${host.toLowerCase()}/${path}` : null;
+  host = host?.toLowerCase();
+
+  return host && path.includes('/') ? `${SSH_HOST_ALIASES[host] ?? host}/${path}` : null;
 }
 
 /**
