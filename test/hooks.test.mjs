@@ -7,7 +7,7 @@ import { beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { findProject, loadCredentials, saveCredentials, saveProject, settingsPath } from '../scripts/lib/config.mjs';
 import { queuedCount, sendEvents } from '../scripts/lib/events.mjs';
-import { handleHook, sessionStartNotice } from '../scripts/timatic.mjs';
+import { handleHook, sessionStartNotice, sessionStartWarning } from '../scripts/timatic.mjs';
 import { fakeTimatic, useTemporaryHome } from '../test-support/helpers.mjs';
 
 const script = fileURLToPath(new URL('../scripts/timatic.mjs', import.meta.url));
@@ -150,8 +150,25 @@ test('the session start has Claude ask for a customer for business work Timatic 
     env: { ...process.env, CLAUDE_PLUGIN_ROOT: '/plugin' },
   });
 
-  assert.match(result.stdout, /timatic:track skill/);
-  assert.match(result.stdout, /node "\/plugin\/scripts\/timatic.mjs" track off/);
+  const { additionalContext } = JSON.parse(result.stdout).hookSpecificOutput;
+  assert.match(additionalContext, /timatic:track skill/);
+  assert.match(additionalContext, /node "\/plugin\/scripts\/timatic.mjs" track off/);
+});
+
+test('the session start tells the user once about events Timatic refused', async () => {
+  const timatic = await fakeTimatic(() => ({ status: 422, json: { message: 'The selected data.attributes.budget id is invalid.' } }));
+  saveCredentials({ baseUrl: timatic.baseUrl, token: 't', user: { id: 1, fullName: 'T', email: 't@x' } });
+  await sendEvents(loadCredentials(), [{ data: { type: 'events', attributes: {} } }]);
+  await timatic.close();
+
+  const result = spawnSync('node', [script, 'hook', 'session-start'], {
+    input: JSON.stringify({ session_id: 's13', cwd: project }),
+    encoding: 'utf8',
+  });
+
+  assert.equal(JSON.parse(result.stdout).systemMessage,
+    'Timatic: refused 1 event(s), which are lost (last error: POST /events answered 422: The selected data.attributes.budget id is invalid.).');
+  assert.equal(sessionStartWarning({ cwd: project }), '');
 });
 
 test('a folder below a declined folder is not declined', () => {

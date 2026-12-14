@@ -7,7 +7,7 @@ import {
   findProject, forgetCredentials, gitRemoteUrl, isDesiredTrackedRemote, loadCredentials, normalizeGitRemote, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
   saveTrackedRemotePrefixes, settingsPath, trackedRemotePrefixes, workingDir,
 } from './lib/config.mjs';
-import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, sendEvents } from './lib/events.mjs';
+import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, queuedCount, sendEvents, takeDeliveryProblem } from './lib/events.mjs';
 import { login, logout } from './lib/oauth.mjs';
 import { loadSession, pruneSessions, saveSession } from './lib/session.mjs';
 import { recentPrompts, rememberPrompt, summarize, SUMMARIZING_ENV, summaryKey } from './lib/summary.mjs';
@@ -170,6 +170,37 @@ export async function sessionStartNotice(input, command = 'node "${CLAUDE_PLUGIN
   ].join(' ');
 }
 
+export function sessionStartWarning(input) {
+  const { config } = findProject(input.cwd);
+
+  if (config && !config.tracked) {
+    return '';
+  }
+
+  const credentials = loadCredentials();
+
+  if (!credentials) {
+    return 'Timatic: not logged in, so nothing of this session reaches Timatic. Run /timatic:login.';
+  }
+
+  if (credentials.rejectedAt) {
+    return `Timatic: the login expired; ${queuedCount()} event(s) wait until you run /timatic:login.`;
+  }
+
+  const problem = takeDeliveryProblem();
+  const warnings = [];
+
+  if (problem?.dropped > 0) {
+    warnings.push(`refused ${problem.dropped} event(s), which are lost`);
+  }
+
+  if (problem?.queued > 0) {
+    warnings.push(`${problem.queued} event(s) wait to be delivered`);
+  }
+
+  return warnings.length ? `Timatic: ${warnings.join('; ')} (last error: ${problem.error}).` : '';
+}
+
 /**
  * A repository Timatic already maps needs no questions: its mapping is saved for the user, so it
  * also holds when Timatic cannot be reached later.
@@ -247,9 +278,13 @@ async function runHook(name) {
     if (name === 'session-start') {
       pruneSessions();
       const notice = await sessionStartNotice(input, `node "${process.env.CLAUDE_PLUGIN_ROOT ?? '${CLAUDE_PLUGIN_ROOT}'}/scripts/timatic.mjs"`);
+      const warning = sessionStartWarning(input);
 
-      if (notice) {
-        process.stdout.write(`${notice}\n`);
+      if (notice || warning) {
+        process.stdout.write(`${JSON.stringify({
+          ...(warning && { systemMessage: warning }),
+          ...(notice && { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: notice } }),
+        })}\n`);
       }
 
       return;

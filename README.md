@@ -52,6 +52,9 @@ on that customer, everything else is not tracked. Use `/timatic:track` to track 
 or to stop tracking one. Tracking a folder covers the folders below it; stopping covers only the
 folder itself.
 
+When Timatic refuses events, cannot be reached, or no longer accepts the login, the next session
+start says so in one line, so lost work never goes unnoticed.
+
 ## Business work without a mapping
 
 To make sure business work is never silently lost, an organisation lists the git remotes that
