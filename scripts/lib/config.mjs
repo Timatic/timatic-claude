@@ -72,6 +72,13 @@ export function settingsPath() {
   return join(dataDir(), 'settings.json');
 }
 
+/**
+ * The user's own rules for booking hours, as free text for the book-hours skill.
+ */
+export function bookingRulesPath() {
+  return join(dataDir(), 'booking-rules.md');
+}
+
 function projectsPath() {
   return join(dataDir(), 'projects.json');
 }

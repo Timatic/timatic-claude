@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import {
   fetchBudget, fetchBudgets, fetchCustomer, fetchCustomers, fetchRepositoryMapping, fetchTicket,
 } from './lib/api.mjs';
 import {
-  findProject, forgetCredentials, gitRemoteUrl, isDesiredTrackedRemote, loadCredentials, loadProjects, normalizeGitRemote, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
+  bookingRulesPath, findProject, forgetCredentials, gitRemoteUrl, isDesiredTrackedRemote, loadCredentials, loadProjects, normalizeGitRemote, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
   saveTrackedRemotePrefixes, settingsPath, trackedRemotePrefixes, workingDir,
 } from './lib/config.mjs';
 import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, queuedCount, sendEvents, takeDeliveryProblem } from './lib/events.mjs';
@@ -13,6 +13,7 @@ import { login, logout } from './lib/oauth.mjs';
 import { loadSession, pruneSessions, saveSession } from './lib/session.mjs';
 import { recentPrompts, rememberPrompt, summarize, SUMMARIZING_ENV, summaryKey } from './lib/summary.mjs';
 import { resolveTicket, ticketFromBranch } from './lib/ticket.mjs';
+import { groupPrompts, readCommits, readSessions, remoteOf } from './lib/traces.mjs';
 
 async function readStdin() {
   if (process.stdin.isTTY) {
@@ -341,6 +342,23 @@ function announceShared(sharedPath) {
   }
 }
 
+function clock(date) {
+  return `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+}
+
+/**
+ * Why Timatic may not have what was typed in a folder.
+ */
+function trackingOf(folder) {
+  const { config } = findProject(folder);
+
+  if (!config) {
+    return 'not set up';
+  }
+
+  return config.tracked ? `tracked: ${config.customerName ?? 'no customer'}` : 'not tracked';
+}
+
 function argument(args, flag) {
   const index = args.indexOf(flag);
 
@@ -553,6 +571,40 @@ const commands = {
     console.log(action === 'add'
       ? `Business work under ${prefix} is now asked a customer for when Timatic maps none (${settingsPath()}).`
       : `${prefix} is no longer a tracked git remote prefix (${settingsPath()}).`);
+  },
+
+  async 'booking-rules'() {
+    const path = bookingRulesPath();
+    console.log(existsSync(path) ? `${path}\n\n${readFileSync(path, 'utf8').trim()}` : `No booking rules yet. Save them in ${path}`);
+  },
+
+  /**
+   * What was done on this computer on one day, in local time, to explain hours Timatic has no suggestion for.
+   */
+  async traces([day = '']) {
+    const from = new Date(`${day}T00:00:00`);
+
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || Number.isNaN(from.getTime())) {
+      throw new Error('Usage: traces <yyyy-mm-dd>');
+    }
+
+    const until = new Date(from);
+    until.setDate(until.getDate() + 1);
+    // It would make every folder look like the one this session runs in.
+    delete process.env.CLAUDE_PROJECT_DIR;
+
+    const { prompts, folders } = await readSessions(from, until);
+    const commits = readCommits(folders, from, until);
+    console.log(`# Prompts typed to Claude Code on ${day}: ${prompts.length}`);
+
+    for (const group of groupPrompts(prompts)) {
+      const [first, last] = [group.prompts[0], group.prompts.at(-1)];
+      console.log(`${clock(first.at)}-${clock(last.at)}  ${remoteOf(group.folder) ?? group.folder}  [${group.branch}]  ${group.prompts.length}x  (${trackingOf(group.folder)})`);
+      group.prompts.forEach(({ at, text }) => console.log(`    ${clock(at)} ${text.slice(0, 110)}`));
+    }
+
+    console.log(`\n# Own commits on ${day}: ${commits.length}`);
+    commits.forEach(({ at, repository, branch, subject }) => console.log(`${clock(at)}  ${repository}  [${branch}]  ${subject.slice(0, 120)}`));
   },
 
   async track(args) {
