@@ -4,7 +4,7 @@ argument-hint: "[date | from..to | today | yesterday | last week]"
 allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" booking-rules), mcp__plugin_timatic_timatic__endpoints, mcp__plugin_timatic_timatic__get
 ---
 
-Build a complete, honest day in Timatic. Entries can go on to invoices and other systems, and the plugin can create entries but not change or delete them: a wrong entry is manual work for the user. So finish the whole day in your head before the first post.
+Build a complete, honest day in Timatic. Entries go on to other systems and later to invoices, so a wrong one can be seen before it is corrected. Finish the whole day in your head before the first post.
 
 Asking for the hours to be written is a request to book. A question such as "which hours am I missing?" or "what did I do that day?" is not: answer it and book nothing.
 
@@ -125,7 +125,7 @@ Post to `/entries`, one day at a time:
 - **Timeout or unclear answer:** read the day's entries again before retrying, or it is booked twice.
 - **Refused because the date is locked:** do not retry. Report that the period is closed.
 
-Then read the day's entries once more to check that everything arrived.
+Then read the day's entries once more to check that everything arrived as meant. Correct what you booked wrong yourself with `patch`, and use `delete` only for an entry that should not exist, such as a double one. Entries that were there before are the user's: change or delete those only when they ask for it, and never one with `isInvoiced: true`.
 
 ## 8. Check the sources and report
 
@@ -147,6 +147,6 @@ Report in a few lines:
 
 - the total per day
 - **🚩 per suspect source** what is missing, with the numbers, since when, and for which repositories: "Bitbucket: 0 events against 26 commits in acme/api on 3 March". Offer to find the cause; do not start on it unasked.
-- what else needs attention: something that could not be booked, estimated times, doubtful tickets, client work left out, no lunch, a source that was missing, or existing entries that look wrong, with their id, for the user to fix in Timatic
+- what else needs attention: something that could not be booked, estimated times, doubtful tickets, client work left out, no lunch, a source that was missing, or existing entries that look wrong: say what is wrong and offer to correct them
 
 Leave out what went as expected: no list of every booking or suggestion.

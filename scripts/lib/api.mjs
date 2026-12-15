@@ -50,6 +50,8 @@ export async function request(baseUrl, path, { method = 'GET', token, body } = {
 
 export const POSTABLE_PATHS = ['/entries', '/events'];
 
+export const ENTRY_PATH = '/entries/{entryId}';
+
 export const EXPORT_MAIL_PATH = '/budgets/export-mail';
 
 /**
@@ -85,6 +87,21 @@ export async function requestForAgent({ baseUrl, token }, method, path, body, { 
 
   if (!mayMail && sendsMail(url.pathname)) {
     throw new ApiError(0, `${pathWithinApi} makes Timatic send an email, so it goes only through the export tool, which asks the user first.`);
+  }
+
+  return request(baseUrl, path, { method, token, body });
+}
+
+/**
+ * Changes or deletes an entry for an agent. Timatic lets some users change the entries of others;
+ * an agent may not, whatever its user is allowed to.
+ */
+export async function changeOwnEntry({ baseUrl, token, user }, method, entryId, body) {
+  const path = ENTRY_PATH.replace('{entryId}', encodeURIComponent(entryId));
+  const { data } = await request(baseUrl, path, { token });
+
+  if (String(data.attributes.userId) !== String(user.id)) {
+    throw new ApiError(0, `Entry ${entryId} belongs to ${data.attributes.userFullName ?? 'someone else'}. Only the user's own entries can be changed here.`);
   }
 
   return request(baseUrl, path, { method, token, body });

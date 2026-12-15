@@ -108,16 +108,19 @@ Whether to track stays personal, so `/timatic:track off` still opts a teammate o
 
 The plugin brings an MCP server, so Claude can look things up in Timatic and book your hours with
 the login of the plugin, for example "which suggestions do I have for last Monday?" or "book this
-morning on ticket TIC-1". It offers four tools:
+morning on ticket TIC-1". It offers these tools:
 
 | Tool | What it does |
 |---|---|
 | `mcp__plugin_timatic_timatic__endpoints` | List what Timatic offers, with the filters and fields of each path, from Timatic's own api description |
 | `mcp__plugin_timatic_timatic__get` | Read any path of the Timatic api you may see |
-| `mcp__plugin_timatic_timatic__post` | Book hours (`/entries`) or record work (`/events`); nothing else can be written |
+| `mcp__plugin_timatic_timatic__post` | Book hours (`/entries`) or record work (`/events`); nothing else can be created |
+| `mcp__plugin_timatic_timatic__patch` | Change one of your own entries |
+| `mcp__plugin_timatic_timatic__delete` | Delete one of your own entries; Claude Code asks you before every call, as for an export |
 | `mcp__plugin_timatic_timatic__export` | Have Timatic mail you an export; Claude Code asks you before every call, also in auto mode, and refuses when nobody can answer |
 
-Whose hours you may book is decided by Timatic, as in the app. The token is only ever sent to the
+Whose hours you may book is decided by Timatic, as in the app. Changing and deleting is limited to your
+own entries, also when Timatic lets you change those of others. The token is only ever sent to the
 Timatic you logged in to. A read cannot make Timatic send mail; only the export tool can, and
 asking you first is Claude Code's part, which the plugin requests for that tool.
 
