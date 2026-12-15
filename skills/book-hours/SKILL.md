@@ -121,7 +121,7 @@ Post to `/entries`, one day at a time:
 - **One entry per block**, not per activity as the `post` tool describes: that is for booking a single suggestion as it is.
 - **Ticket title** without the key in front, when the title repeats it.
 - **Settlement**, exactly one: the ticket's `budgetId`; without a budget `isInternal: true` for internal work, otherwise `isPaidPerHour: true`.
-- **Link the suggestion** with `entrySuggestionId` when the entry rests on one; with several, the one with the most time. One suggestion may carry several entries. Do not link when the time is booked on something else than the suggestion was about: Timatic learns from the link how to book the next one. Post linked entries first: Timatic rebuilds the open suggestions a minute after the first booking and gives them new ids. If the answers took a while, fetch the suggestions again before posting.
+- **Link the suggestion** with `entrySuggestionId` when the entry rests on one; with several, the one with the most time. One suggestion may carry several entries. Do not link when the time is booked on something else than the suggestion was about: Timatic learns from the link how to book the next one. Post the linked entries first and a day in one go, without a trial entry: Timatic rebuilds the open suggestions a minute after the first booking and gives them new ids, and a link to an old id is dropped without an error. If the answers took a while, fetch the suggestions again before posting.
 - **Timeout or unclear answer:** read the day's entries again before retrying, or it is booked twice.
 - **Refused because the date is locked:** do not retry. Report that the period is closed.
 
