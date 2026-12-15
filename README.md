@@ -124,10 +124,10 @@ asking you first is Claude Code's part, which the plugin requests for that tool.
 ## Booking a whole day
 
 Ask "book my hours for Friday" or run `/timatic:book-hours yesterday`. Claude starts from your
-suggestions and explains the gaps with what you typed to Claude Code, your own commits and, when you
+suggestions and explains the gaps with your own commits in the repositories you track and, when you
 have connected them to Claude, your calendar, sent mail and chat. It asks what you did in the gaps
-nobody can explain, shows you the day and books it once you agree. When work on your computer never
-became a suggestion, it says which source is not delivering.
+nobody can explain, shows you the day and books it once you agree. When your commits or meetings
+never reached Timatic, it says which source is not delivering.
 
 The first time, it asks for your working hours and the ticket for unexplained time. Those rules are
 yours: they stay in `booking-rules.md` in the plugin's own data, where you can add others, such as

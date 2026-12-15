@@ -1,7 +1,7 @@
 ---
-description: Book the user's working hours in Timatic for a day, several days or a week. Starts from the Timatic suggestions, explains the gaps with the calendar, sent mail, chat, Claude Code sessions and git commits, and asks about what stays unexplained. Use whenever the user wants to write, book, fill in, complete or check their hours or time sheet ("book my hours", "schrijf mijn uren", "uren boeken", "uren invullen", "which hours am I missing", "wat heb ik die dag gedaan"), also without mentioning Timatic. Not for reports of hours to clients, exports or budgets.
+description: Book the user's working hours in Timatic for a day, several days or a week. Starts from the Timatic suggestions, explains the gaps with the calendar, sent mail, chat and git commits, and asks about what stays unexplained. Use whenever the user wants to write, book, fill in, complete or check their hours or time sheet ("book my hours", "schrijf mijn uren", "uren boeken", "uren invullen", "which hours am I missing", "wat heb ik die dag gedaan"), also without mentioning Timatic. Not for reports of hours to clients, exports or budgets.
 argument-hint: "[date | from..to | today | yesterday | last week]"
-allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" traces*), Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" booking-rules), mcp__plugin_timatic_timatic__endpoints, mcp__plugin_timatic_timatic__get
+allowed-tools: Bash(node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" booking-rules), mcp__plugin_timatic_timatic__endpoints, mcp__plugin_timatic_timatic__get
 ---
 
 Build a complete, honest day in Timatic. Entries can go on to invoices and other systems, and the plugin can create entries but not change or delete them: a wrong entry is manual work for the user. So finish the whole day in your head before the first post.
@@ -25,16 +25,24 @@ Load the tools you need in one ToolSearch call. Fetch per day, and go beyond thi
 | Existing entries | `GET /entries?filter[userId]={id}&filter[startedAt][gte]=…&filter[startedAt][lte]=…&sort=startedAt&page[size]=100`. `endpoints` names the user id. `filter[date]` does not exist here. |
 | Suggestions | `GET /entry-suggestions?filter[date][gte]={day}&filter[date][lte]={day}&include=activities,ticket&page[size]=100` |
 | Events | `GET /events?filter[endedAt][gte]=…&filter[endedAt][lte]=…&page[size]=100&fields[events]=sourceId,endedAt,title`: what each source delivered, for step 8 |
-| This computer | `node "${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs" traces {day}`: every prompt typed to Claude Code and the user's own commits, with the repository and whether its folder is tracked now |
+| Commits | The user's own commits in each tracked repository, with the `git log` below |
 | Calendar | The events of the day, when a calendar is connected |
 | Mail | What the user sent that day, when mail is connected. A thread comes back whole: only their own messages of that day count. |
 | Chat | What the user wrote that day, when chat is connected, oldest first. Follow the pages to the end. Private messages only when the rules allow it. |
 
-**Time zones.** Timatic speaks UTC, and so do some mail tools; `traces` prints local time. Convert everything to local time before comparing, and back to UTC when posting. Mind daylight saving time.
+**Commits.** `projects.json`, next to the booking rules, says what is tracked: a folder, which can be a repository or hold several one level down, or `git:host/owner/repo`, of which you look up the clone. Leave out what has `"tracked": false`. Per repository, with the address from `git -C {repository} config user.email`:
+
+```bash
+git -C {repository} log --branches --remotes HEAD --source --no-merges --author={email} --since="{day} 00:00" --date=format-local:'%Y-%m-%d %H:%M' --format='%ad %S %s' | grep '^{day}'
+```
+
+It has no `--until`, because a rebase moves the date git filters on. The same time and subject on two branches is one rebased commit: count it once. Name a tracked repository whose clone you cannot find in the report.
+
+**Time zones.** Timatic speaks UTC, and so do some mail tools; the `git log` above prints local time. Convert everything to local time before comparing, and back to UTC when posting. Mind daylight saving time.
 
 A source that is not connected or fails turns real work into unexplained time. Carry on without it, and name it when you ask about the gaps.
 
-Mail, chat and prompts contain passwords, licence keys and personal matters. Never repeat those, not in a description, a question or a report.
+Mail and chat contain passwords, licence keys and personal matters. Never repeat those, not in a description, a question or a report.
 
 ## 3. Build the day
 
@@ -42,7 +50,7 @@ Existing entries are fixed: never book over them. Fill the rest, in this order o
 
 1. **Suggestions.** Start here. Judge each *activity*, not the suggestion as a whole: one suggestion can bundle a meeting with evening browsing.
 2. **Calendar.** Meetings with other people, when not declined. The live calendar beats a calendar activity in a suggestion, because a moved meeting can stay behind in Timatic at its old time. A meeting keeps its time, also when there are prompts or messages during it: people steer Claude from a meeting. Only a cancelled one drops out, and that often happens in chat: when the user never answered the invitation or has traces of other work during it, look at the messages they received around its start.
-3. **Mail, chat, prompts and commits.** They fill what Timatic missed. They also overrule a weak activity: an open browser tab or a created branch says less than prompts about something else.
+3. **Mail, chat and commits.** They fill what Timatic missed. They also overrule a weak activity: an open browser tab or a created branch says less than messages about something else.
 
 What is left is a gap, with a proposed answer:
 
@@ -121,28 +129,24 @@ Then read the day's entries once more to check that everything arrived.
 
 ## 8. Check the sources and report
 
-Prompts, commits and meetings should reach Timatic by themselves. When this computer shows work that Timatic does not have, a suggestion source is not working, and those hours would have been lost without this check. That is a red flag, also when the day itself could be filled.
+Commits and meetings should reach Timatic by themselves. When git or the calendar shows work that Timatic does not have, a suggestion source is not working, and those hours would have been lost without this check. That is a red flag, also when the day itself could be filled.
 
 Compare per repository, with the events of step 2:
 
 | Seen here | Event `sourceId` |
 |---|---|
-| Prompts, by folder | `claude_code`, whose title starts with the folder name |
 | Commits that were pushed, by the host of the repository | `github`, `bitbucket` |
 | Meetings | `google_calendar` |
 
-Count, do not match one by one: several prompts can become one event, and a commit that was never pushed cannot arrive. A source is suspect when it delivered nothing for a repository with clear work. Not a red flag:
+Count, do not match one by one: a commit that was never pushed cannot arrive. A source is suspect when it delivered nothing for a repository with clear work. Not a red flag:
 
-- a folder `traces` shows as `not tracked`: the user chose that
 - a repository whose work the rules exclude
 - a source `GET /suggestion-integrations` does not show as active: mention once that it can be connected
-
-For prompts in a folder that is `not set up`, suggest `/timatic:track`. The tracking shown is that of now; it may have been set up after the day itself.
 
 Report in a few lines:
 
 - the total per day
-- **🚩 per suspect source** what is missing, with the numbers, since when, and for which repositories: "Claude Code: 0 events against 40 prompts in acme/api on 3 March". Offer to find the cause; do not start on it unasked.
+- **🚩 per suspect source** what is missing, with the numbers, since when, and for which repositories: "Bitbucket: 0 events against 26 commits in acme/api on 3 March". Offer to find the cause; do not start on it unasked.
 - what else needs attention: something that could not be booked, estimated times, doubtful tickets, client work left out, no lunch, a source that was missing, or existing entries that look wrong, with their id, for the user to fix in Timatic
 
 Leave out what went as expected: no list of every booking or suggestion.
