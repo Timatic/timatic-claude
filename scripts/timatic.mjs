@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import {
   fetchBudget, fetchBudgets, fetchCustomer, fetchCustomers, fetchRepositoryMapping, fetchTicket,
 } from './lib/api.mjs';
 import {
-  findProject, forgetCredentials, gitRemoteUrl, isDesiredTrackedRemote, loadCredentials, loadProjects, normalizeGitRemote, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
+  bookingRulesPath, findProject, forgetCredentials, gitRemoteUrl, isDesiredTrackedRemote, loadCredentials, loadProjects, normalizeGitRemote, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
   saveTrackedRemotePrefixes, settingsPath, trackedRemotePrefixes, workingDir,
 } from './lib/config.mjs';
 import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, queuedCount, sendEvents, takeDeliveryProblem } from './lib/events.mjs';
@@ -553,6 +553,11 @@ const commands = {
     console.log(action === 'add'
       ? `Business work under ${prefix} is now asked a customer for when Timatic maps none (${settingsPath()}).`
       : `${prefix} is no longer a tracked git remote prefix (${settingsPath()}).`);
+  },
+
+  async 'booking-rules'() {
+    const path = bookingRulesPath();
+    console.log(existsSync(path) ? `${path}\n\n${readFileSync(path, 'utf8').trim()}` : `No booking rules yet. Save them in ${path}`);
   },
 
   async track(args) {

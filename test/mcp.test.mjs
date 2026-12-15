@@ -99,6 +99,38 @@ test('refuses to post anywhere but entries and events', async () => {
   assert.deepEqual(timatic.requests, []);
 });
 
+test("changes and deletes the user's own entry", async () => {
+  const timatic = await fakeTimatic(({ method }) => (method === 'DELETE'
+    ? { status: 204 }
+    : { json: { data: { type: 'entries', id: '9', attributes: { userId: '3' } } } }));
+  saveCredentials({ baseUrl: timatic.baseUrl, token: 'secret', user: { id: 3, fullName: 'T', email: 't@x' } });
+  const change = { data: { type: 'entries', attributes: { endedAt: '2026-12-08T10:00:00Z' } } };
+
+  const changed = await callTool('patch', { entryId: '9', body: change });
+  const deleted = await callTool('delete', { entryId: '9' });
+  await timatic.close();
+
+  assert.equal(changed.isError, undefined);
+  assert.equal(deleted.content[0].text, 'Entry 9 is deleted.');
+  assert.deepEqual(timatic.requests.map(({ method, url }) => `${method} ${url}`), [
+    'GET /entries/9', 'PATCH /entries/9', 'GET /entries/9', 'DELETE /entries/9',
+  ]);
+  assert.deepEqual(timatic.requests[1].body, change);
+});
+
+test('refuses to change or delete the entry of someone else', async () => {
+  const timatic = await fakeTimatic(() => ({ json: { data: { type: 'entries', id: '9', attributes: { userId: '4', userFullName: 'Kim' } } } }));
+  saveCredentials({ baseUrl: timatic.baseUrl, token: 'secret', user: { id: 3, fullName: 'T', email: 't@x' } });
+
+  const changed = await callTool('patch', { entryId: '9', body: { data: {} } });
+  const deleted = await callTool('delete', { entryId: '9' });
+  await timatic.close();
+
+  assert.match(changed.content[0].text, /belongs to Kim/);
+  assert.match(deleted.content[0].text, /belongs to Kim/);
+  assert.deepEqual(timatic.requests.map(({ method }) => method), ['GET', 'GET']);
+});
+
 test('never sends the token to another host than the one logged in to', async () => {
   const credentials = { baseUrl: 'https://api.acme.timatic.app', token: 'secret' };
 
@@ -127,6 +159,8 @@ test('lists what can be read and booked, from the api description of Timatic', a
     'GET /entries — query: filter[startedAt][gte], include',
     'POST /entries — Book hours',
     'GET /entries/{entryId}',
+    'PATCH /entries/{entryId}',
+    'DELETE /entries/{entryId}',
     'GET /budgets/export-mail — Queue an export — mails the user, so only through the export tool',
   ].join('\n'));
 });
@@ -165,6 +199,7 @@ test('mails an export through the tool Claude Code asks the user about on every 
   await timatic.close();
 
   assert.equal(tools.find((tool) => tool.name === 'export')._meta['anthropic/requiresUserInteraction'], true);
+  assert.equal(tools.find((tool) => tool.name === 'delete')._meta['anthropic/requiresUserInteraction'], true);
   assert.equal(tools.find((tool) => tool.name === 'get')._meta, undefined);
   assert.equal(timatic.requests[0].url, '/budgets/export-mail?exportType=hours&year=2026&month=11');
   assert.deepEqual(JSON.parse(result.content[0].text), { message: 'Export started.' });
