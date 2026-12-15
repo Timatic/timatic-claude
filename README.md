@@ -102,6 +102,7 @@ Whether to track stays personal, so `/timatic:track off` still opts a teammate o
 | `/timatic:logout` | Revoke this installation's token |
 | `/timatic:tracked-prefixes [list\|add\|remove <prefix>]` | Manage the git remote prefixes of business work |
 | `/timatic:track [off\|customer]` | Track the current folder and choose its customer and optional budget, or stop tracking it |
+| `/timatic:book-hours [day]` | Book the hours of a day or a week, see below |
 
 ## Reading and booking from a session
 
@@ -119,6 +120,21 @@ morning on ticket TIC-1". It offers four tools:
 Whose hours you may book is decided by Timatic, as in the app. The token is only ever sent to the
 Timatic you logged in to. A read cannot make Timatic send mail; only the export tool can, and
 asking you first is Claude Code's part, which the plugin requests for that tool.
+
+## Booking a whole day
+
+Ask "book my hours for Friday" or run `/timatic:book-hours yesterday`. Claude starts from your
+suggestions and explains the gaps with what you typed to Claude Code, your own commits and, when you
+have connected them to Claude, your calendar, sent mail and chat. It asks what you did in the gaps
+nobody can explain, shows you the day and books it once you agree. When work on your computer never
+became a suggestion, it says which source is not delivering.
+
+The first time, it asks for your working hours and the ticket for unexplained time. Those rules are
+yours: they stay in `booking-rules.md` in the plugin's own data, where you can add others, such as
+what should never be booked or "book directly, without showing me the day first".
+
+What it reads to explain the gaps goes to Claude, like anything else in a session. Timatic only
+receives the entries.
 
 ## What is sent
 
@@ -183,6 +199,7 @@ In `~/.config/timatic-claude/` (or `$XDG_CONFIG_HOME/timatic-claude`, or `$TIMAT
 - `settings.json`: the `trackedGitRemotePrefixes` of business work, see above
 - `projects.json`: per git remote (or per folder outside git repositories), whether it is tracked
   and, unless the repository's `.claude/timatic.json` covers it, on which customer and budget. You can also add `isInternal` and `ticketPattern` to a folder here.
+- `booking-rules.md`: your own rules for `/timatic:book-hours`
 - `sessions/`: per session, its title, ticket, the prompts of the last 15 minutes and their
   summary. Pruned after 14 days.
 - `queue.json`: events waiting for Timatic to be reachable
