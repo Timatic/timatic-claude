@@ -1,6 +1,6 @@
 import { join } from 'node:path';
 import { request } from './api.mjs';
-import { dataDir, readJson, writeJson } from './store.mjs';
+import { dataDir, readJson, removeFile, writeJson } from './store.mjs';
 
 export const SOURCE_ID = 'claude_code';
 
@@ -25,10 +25,14 @@ function queuePath() {
   return join(dataDir(), 'queue.json');
 }
 
+function deliveryProblemPath() {
+  return join(dataDir(), 'delivery-problem.json');
+}
+
 /**
- * @param {{eventTypeId: string, userId: number, endedAt: Date, startedAt?: ?Date, project: object, ticket?: ?string, title?: ?string, description?: ?string}} event
+ * @param {{eventTypeId: string, userId: number, endedAt: Date, startedAt?: ?Date, project: object, ticket?: ?string, title?: ?string, description?: ?string, remote?: ?string}} event
  */
-export function buildEvent({ eventTypeId, userId, startedAt, endedAt, project, ticket, title, description }) {
+export function buildEvent({ eventTypeId, userId, startedAt, endedAt, project, ticket, title, description, remote }) {
   const attributes = {
     sourceId: SOURCE_ID,
     eventTypeId,
@@ -64,6 +68,12 @@ export function buildEvent({ eventTypeId, userId, startedAt, endedAt, project, t
     attributes.description = description;
   }
 
+  // The remote is host/owner/name, see normalizeGitRemote.
+  if (remote) {
+    const [host, ...path] = remote.split('/');
+    attributes.metaData = { repository: path.join('/'), host, repositoryUrl: `https://${remote}` };
+  }
+
   return { data: { type: 'events', attributes } };
 }
 
@@ -91,6 +101,7 @@ export async function sendEvents(credentials, events, now = Date.now()) {
   let sent = 0;
   let unreachable = false;
   let unauthorized = false;
+  let lastError = null;
 
   for (const item of pending) {
     if (unreachable) {
@@ -102,6 +113,8 @@ export async function sendEvents(credentials, events, now = Date.now()) {
       await request(credentials.baseUrl, '/events', { method: 'POST', token: credentials.token, body: item.body });
       sent++;
     } catch (error) {
+      lastError = error.message;
+
       if (isRetryable(error)) {
         remaining.push(item);
         unreachable = true;
@@ -116,7 +129,33 @@ export async function sendEvents(credentials, events, now = Date.now()) {
     writeJson(queuePath(), remaining.slice(-QUEUE_LIMIT));
   }
 
+  recordDeliveryProblem(dropped.length, remaining.length, lastError);
+
   return { sent, queued: remaining.length, dropped, unauthorized };
+}
+
+/**
+ * @returns {?{dropped: number, queued: number, error: string}}
+ */
+export function takeDeliveryProblem() {
+  const problem = readJson(deliveryProblemPath());
+
+  if (problem) {
+    recordDeliveryProblem(-problem.dropped, problem.queued, null);
+  }
+
+  return problem;
+}
+
+function recordDeliveryProblem(newlyDropped, queued, error) {
+  const previous = readJson(deliveryProblemPath());
+  const dropped = (previous?.dropped ?? 0) + newlyDropped;
+
+  if (dropped > 0 || queued > 0) {
+    writeJson(deliveryProblemPath(), { dropped, queued, error: error ?? previous?.error });
+  } else {
+    removeFile(deliveryProblemPath());
+  }
 }
 
 /**

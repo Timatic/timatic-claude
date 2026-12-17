@@ -63,13 +63,20 @@ export function normalizeBaseUrl(url) {
 
 /**
  * Whether a folder is tracked, and on which customer, is remembered in the plugin's own data: per
- * git remote for a repository, per folder otherwise. A choice applies to every folder below it, so
- * the closest one wins.
+ * git remote for a repository, per folder otherwise. Tracking a folder applies to every folder below
+ * it, so the closest one wins; declining one applies to that folder only.
  *
  * @typedef {{tracked: boolean, customerId?: ?number, customerName?: string, budgetId?: ?number, budgetTitle?: ?string, isInternal?: boolean, ticketPattern?: string, decidedAt?: string}} ProjectConfig
  */
 export function settingsPath() {
   return join(dataDir(), 'settings.json');
+}
+
+/**
+ * The user's own rules for booking hours, as free text for the book-hours skill.
+ */
+export function bookingRulesPath() {
+  return join(dataDir(), 'booking-rules.md');
 }
 
 function projectsPath() {
@@ -127,6 +134,8 @@ export function gitRemoteUrl(directory) {
  * The same repository as host/path, whether it was cloned over ssh or https, so a personal choice
  * follows it to every clone and every device.
  */
+const SSH_HOST_ALIASES = { 'ssh.bitbucket.org': 'bitbucket.org', 'ssh.github.com': 'github.com' };
+
 export function normalizeGitRemote(url) {
   // The scp-like form git@host:owner/repo has no scheme, so URL cannot read it.
   const scpLike = /^[\w.-]+@([^:/]+):(?!\/\/)(.+)$/.exec(url);
@@ -141,7 +150,9 @@ export function normalizeGitRemote(url) {
 
   path = path.replace(/^\/+|\/+$/g, '').replace(/\.git$/, '');
 
-  return host && path.includes('/') ? `${host.toLowerCase()}/${path}` : null;
+  host = host?.toLowerCase();
+
+  return host && path.includes('/') ? `${SSH_HOST_ALIASES[host] ?? host}/${path}` : null;
 }
 
 /**
@@ -215,6 +226,10 @@ export function findProject(cwd) {
     const shared = readJson(sharedConfigPath(directory));
     // Entries saved before they were keyed by remote still count.
     const personal = (directory === root && projects[rootKey]) || projects[directory];
+
+    if (personal?.tracked === false && directory !== start && directory !== root) {
+      return { directory: start, config: null };
+    }
 
     if (shared) {
 

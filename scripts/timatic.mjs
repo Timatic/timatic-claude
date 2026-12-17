@@ -1,13 +1,14 @@
 #!/usr/bin/env node
+import { existsSync, readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import {
   fetchBudget, fetchBudgets, fetchCustomer, fetchCustomers, fetchRepositoryMapping, fetchTicket,
 } from './lib/api.mjs';
 import {
-  findProject, forgetCredentials, gitRemoteUrl, isDesiredTrackedRemote, loadCredentials, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
+  bookingRulesPath, findProject, forgetCredentials, gitRemoteUrl, isDesiredTrackedRemote, loadCredentials, loadProjects, normalizeGitRemote, normalizeRemotePrefix, resolveBaseUrl, saveCredentials, saveProject,
   saveTrackedRemotePrefixes, settingsPath, trackedRemotePrefixes, workingDir,
 } from './lib/config.mjs';
-import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, sendEvents } from './lib/events.mjs';
+import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, queuedCount, sendEvents, takeDeliveryProblem } from './lib/events.mjs';
 import { login, logout } from './lib/oauth.mjs';
 import { loadSession, pruneSessions, saveSession } from './lib/session.mjs';
 import { recentPrompts, rememberPrompt, summarize, SUMMARIZING_ENV, summaryKey } from './lib/summary.mjs';
@@ -124,6 +125,7 @@ export function handleHook(name, input, { now = new Date(), branchTicket } = {})
       endedAt: now.toISOString(),
       ticket,
       folder: basename(directory),
+      remote: normalizeGitRemote(gitRemoteUrl(input.cwd || directory) ?? ''),
     });
   }
 
@@ -186,6 +188,44 @@ export async function sessionStartNotice(input, command = 'node "${CLAUDE_PLUGIN
     'to choose the customer, budget and where to save them, then carry on with their request.',
     `If the user says this work should not be tracked, run \`${command} track off\` instead.`,
   ].join(' ');
+}
+
+export function sessionStartWarning(input) {
+  const { config } = findProject(input.cwd);
+
+  if (config && !config.tracked) {
+    return '';
+  }
+
+  const credentials = loadCredentials();
+
+  if (!credentials) {
+    return 'Timatic: not logged in, so nothing of this session reaches Timatic. Run /timatic:login.';
+  }
+
+  if (credentials.rejectedAt) {
+    return `Timatic: the login expired; ${queuedCount()} event(s) wait until you run /timatic:login.`;
+  }
+
+  const movedFolder = Object.entries(loadProjects())
+    .find(([key, project]) => project.tracked && key.startsWith('/') && !existsSync(key))?.[0];
+
+  if (movedFolder) {
+    return `Timatic: ${movedFolder} is tracked but no longer exists; run /timatic:track where it moved to.`;
+  }
+
+  const problem = takeDeliveryProblem();
+  const warnings = [];
+
+  if (problem?.dropped > 0) {
+    warnings.push(`refused ${problem.dropped} event(s), which are lost`);
+  }
+
+  if (problem?.queued > 0) {
+    warnings.push(`${problem.queued} event(s) wait to be delivered`);
+  }
+
+  return warnings.length ? `Timatic: ${warnings.join('; ')} (last error: ${problem.error}).` : '';
 }
 
 /**
@@ -265,9 +305,13 @@ async function runHook(name) {
     if (name === 'session-start') {
       pruneSessions();
       const notice = await sessionStartNotice(input, `node "${process.env.CLAUDE_PLUGIN_ROOT ?? '${CLAUDE_PLUGIN_ROOT}'}/scripts/timatic.mjs"`);
+      const warning = sessionStartWarning(input);
 
-      if (notice) {
-        process.stdout.write(`${notice}\n`);
+      if (notice || warning) {
+        process.stdout.write(`${JSON.stringify({
+          ...(warning && { systemMessage: warning }),
+          ...(notice && { hookSpecificOutput: { hookEventName: 'SessionStart', additionalContext: notice } }),
+        })}\n`);
       }
 
       return;
@@ -281,7 +325,7 @@ async function runHook(name) {
 
     const description = await describe(input.session_id);
 
-    const { unauthorized } = await sendEvents(credentials, events.map((event) => {
+    const { unauthorized, dropped } = await sendEvents(credentials, events.map((event) => {
       const eventDescription = event.description ?? description;
       const folder = event.folder ?? basename(input.cwd ?? '');
 
@@ -293,6 +337,12 @@ async function runHook(name) {
         userId: credentials.user.id,
       });
     }));
+
+    if (process.env.TIMATIC_DEBUG) {
+      for (const message of dropped) {
+        process.stderr.write(`timatic: dropped an event: ${message}\n`);
+      }
+    }
 
     if (unauthorized && !credentials.rejectedAt) {
       saveCredentials({ ...credentials, rejectedAt: new Date().toISOString() });
@@ -522,6 +572,11 @@ const commands = {
     console.log(action === 'add'
       ? `Business work under ${prefix} is now asked a customer for when Timatic maps none (${settingsPath()}).`
       : `${prefix} is no longer a tracked git remote prefix (${settingsPath()}).`);
+  },
+
+  async 'booking-rules'() {
+    const path = bookingRulesPath();
+    console.log(existsSync(path) ? `${path}\n\n${readFileSync(path, 'utf8').trim()}` : `No booking rules yet. Save them in ${path}`);
   },
 
   async track(args) {

@@ -39,7 +39,7 @@ To roll it out to a whole team, add the marketplace and plugin to a project's
 }
 ```
 
-The plugin needs `node` 18 or later on your `PATH`.
+The plugin needs `node` 20 or later on your `PATH`.
 
 ## After logging in
 
@@ -49,7 +49,11 @@ expiry forward, so while you keep using Claude Code you never have to log in aga
 
 Tracking runs silently: a repository Timatic maps in its Bitbucket or GitHub integration is tracked
 on that customer, everything else is not tracked. Use `/timatic:track` to track a folder yourself,
-or to stop tracking one.
+or to stop tracking one. Tracking a folder covers the folders below it; stopping covers only the
+folder itself.
+
+When Timatic refuses events, cannot be reached, or no longer accepts the login, the next session
+start says so in one line, so lost work never goes unnoticed.
 
 ## Business work without a mapping
 
@@ -98,6 +102,42 @@ Whether to track stays personal, so `/timatic:track off` still opts a teammate o
 | `/timatic:logout` | Revoke this installation's token |
 | `/timatic:tracked-prefixes [list\|add\|remove <prefix>]` | Manage the git remote prefixes of business work |
 | `/timatic:track [off\|customer]` | Track the current folder and choose its customer and optional budget, or stop tracking it |
+| `/timatic:book-hours [day]` | Book the hours of a day or a week, see below |
+
+## Reading and booking from a session
+
+The plugin brings an MCP server, so Claude can look things up in Timatic and book your hours with
+the login of the plugin, for example "which suggestions do I have for last Monday?" or "book this
+morning on ticket TIC-1". It offers these tools:
+
+| Tool | What it does |
+|---|---|
+| `mcp__plugin_timatic_timatic__endpoints` | List what Timatic offers, with the filters and fields of each path, from Timatic's own api description |
+| `mcp__plugin_timatic_timatic__get` | Read any path of the Timatic api you may see |
+| `mcp__plugin_timatic_timatic__post` | Book hours (`/entries`) or record work (`/events`); nothing else can be created |
+| `mcp__plugin_timatic_timatic__patch` | Change one of your own entries |
+| `mcp__plugin_timatic_timatic__delete` | Delete one of your own entries; Claude Code asks you before every call, as for an export |
+| `mcp__plugin_timatic_timatic__export` | Have Timatic mail you an export; Claude Code asks you before every call, also in auto mode, and refuses when nobody can answer |
+
+Whose hours you may book is decided by Timatic, as in the app. Changing and deleting is limited to your
+own entries, also when Timatic lets you change those of others. The token is only ever sent to the
+Timatic you logged in to. A read cannot make Timatic send mail; only the export tool can, and
+asking you first is Claude Code's part, which the plugin requests for that tool.
+
+## Booking a whole day
+
+Ask "book my hours for Friday" or run `/timatic:book-hours yesterday`. Claude starts from your
+suggestions and explains the gaps with your own commits in the repositories you track and, when you
+have connected them to Claude, your calendar, sent mail and chat. It asks what you did in the gaps
+nobody can explain, shows you the day and books it once you agree. When your commits or meetings
+never reached Timatic, it says which source is not delivering.
+
+The first time, it asks for your working hours and the ticket for unexplained time. Those rules are
+yours: they stay in `booking-rules.md` in the plugin's own data, where you can add others, such as
+what should never be booked or "book directly, without showing me the day first".
+
+What it reads to explain the gaps goes to Claude, like anything else in a session. Timatic only
+receives the entries.
 
 ## What is sent
 
@@ -116,6 +156,8 @@ Each event carries:
 - `title`: `Claude Code: <folder name>`
 - `description`: the session name, as set with `/rename`, or else a summary of your prompts of the
   last 15 minutes
+- `metaData`: for a folder inside a git repository, its origin as `repository` (`owner/name`), `host`
+  and `repositoryUrl`
 
 Your prompt text and Claude's responses are **not** sent to Timatic. Prompts are searched locally
 for a ticket key. When the session has no name, the plugin asks Claude Code itself
@@ -165,6 +207,7 @@ In `~/.config/timatic-claude/` (or `$XDG_CONFIG_HOME/timatic-claude`, or `$TIMAT
 - `settings.json`: the `trackedGitRemotePrefixes` of business work, see above
 - `projects.json`: per git remote (or per folder outside git repositories), whether it is tracked
   and, unless the repository's `.claude/timatic.json` covers it, on which customer and budget. You can also add `isInternal` and `ticketPattern` to a folder here.
+- `booking-rules.md`: your own rules for `/timatic:book-hours`
 - `sessions/`: per session, its title, ticket, the prompts of the last 15 minutes and their
   summary. Pruned after 14 days.
 - `queue.json`: events waiting for Timatic to be reachable
@@ -174,8 +217,11 @@ Set `TIMATIC_DEBUG=1` to see hook errors on stderr.
 ## Development
 
 ```
+npm install
 npm test
 claude --plugin-dir .
 ```
 
-The plugin has no dependencies. Everything runs through `scripts/timatic.mjs`.
+The hooks and commands run through `scripts/timatic.mjs` and need no dependencies, so tracking
+keeps working when an install fails. Only the MCP server, `scripts/mcp.mjs`, uses the MCP SDK;
+Claude Code installs it from `package-lock.json` when it installs or updates the plugin.

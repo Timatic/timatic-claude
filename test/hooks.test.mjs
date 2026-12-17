@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { findProject, loadCredentials, saveCredentials, saveProject, settingsPath } from '../scripts/lib/config.mjs';
 import { queuedCount, sendEvents } from '../scripts/lib/events.mjs';
-import { handleHook, sessionStartNotice } from '../scripts/timatic.mjs';
+import { handleHook, sessionStartNotice, sessionStartWarning } from '../scripts/timatic.mjs';
 import { fakeTimatic, useTemporaryHome } from '../test-support/helpers.mjs';
 
 const script = fileURLToPath(new URL('../scripts/timatic.mjs', import.meta.url));
@@ -190,8 +190,52 @@ test('the session start has Claude ask for a customer for business work Timatic 
     env: { ...process.env, CLAUDE_PLUGIN_ROOT: '/plugin' },
   });
 
-  assert.match(result.stdout, /timatic:track skill/);
-  assert.match(result.stdout, /node "\/plugin\/scripts\/timatic.mjs" track off/);
+  const { additionalContext } = JSON.parse(result.stdout).hookSpecificOutput;
+  assert.match(additionalContext, /timatic:track skill/);
+  assert.match(additionalContext, /node "\/plugin\/scripts\/timatic.mjs" track off/);
+});
+
+test('the session start tells the user once about events Timatic refused', async () => {
+  const timatic = await fakeTimatic(() => ({ status: 422, json: { message: 'The selected data.attributes.budget id is invalid.' } }));
+  saveCredentials({ baseUrl: timatic.baseUrl, token: 't', user: { id: 1, fullName: 'T', email: 't@x' } });
+  await sendEvents(loadCredentials(), [{ data: { type: 'events', attributes: {} } }]);
+  await timatic.close();
+
+  const result = spawnSync('node', [script, 'hook', 'session-start'], {
+    input: JSON.stringify({ session_id: 's13', cwd: project }),
+    encoding: 'utf8',
+  });
+
+  assert.equal(JSON.parse(result.stdout).systemMessage,
+    'Timatic: refused 1 event(s), which are lost (last error: POST /events answered 422: The selected data.attributes.budget id is invalid.).');
+  assert.equal(sessionStartWarning({ cwd: project }), '');
+});
+
+test('a folder below a declined folder is not declined', () => {
+  saveProject(project, { tracked: false });
+  const repository = join(project, 'api');
+  mkdirSync(repository);
+  execFileSync('git', ['init', '-q'], { cwd: repository });
+
+  assert.equal(findProject(repository).config, null);
+});
+
+test('a folder below a declined folder stays undecided when a folder above that is tracked', () => {
+  const declined = join(project, 'private');
+  const subfolder = join(declined, 'notes');
+  mkdirSync(subfolder, { recursive: true });
+  saveProject(declined, { tracked: false });
+
+  assert.equal(findProject(subfolder).config, null);
+});
+
+test('the session start warns about a tracked folder that no longer exists', () => {
+  saveCredentials({ baseUrl: 'http://127.0.0.1:9', token: 't', user: { id: 1, fullName: 'T', email: 't@x' } });
+  const moved = mkdtempSync(join(tmpdir(), 'timatic-moved-'));
+  saveProject(moved, { tracked: true, customerId: 7 });
+  rmSync(moved, { recursive: true });
+
+  assert.equal(sessionStartWarning({ cwd: project }), `Timatic: ${moved} is tracked but no longer exists; run /timatic:track where it moved to.`);
 });
 
 test('the session start only suggests logging in before Timatic is set up', async () => {
@@ -216,6 +260,17 @@ test('a subfolder follows the choice made for its parent', () => {
   const [event] = handleHook('prompt-submitted', { session_id: 's7', cwd: subfolder, prompt: 'hi' }, { branchTicket: null });
 
   assert.equal(event.project.customerId, 7);
+});
+
+test('an event in a git repository names that repository', () => {
+  const repository = mkdtempSync(join(tmpdir(), 'timatic-git-'));
+  execFileSync('git', ['init', '-q'], { cwd: repository });
+  execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:acme/api.git'], { cwd: repository });
+  saveProject(repository, { tracked: true, customerId: 7 });
+
+  const [event] = handleHook('prompt-submitted', { session_id: 's11', cwd: repository, prompt: 'hi' }, { branchTicket: null });
+
+  assert.equal(event.remote, 'github.com/acme/api');
 });
 
 test('nothing is sent from a folder the user declined', () => {

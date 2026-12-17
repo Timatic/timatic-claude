@@ -48,6 +48,65 @@ export async function request(baseUrl, path, { method = 'GET', token, body } = {
   return json;
 }
 
+export const POSTABLE_PATHS = ['/entries', '/events'];
+
+export const ENTRY_PATH = '/entries/{entryId}';
+
+export const EXPORT_MAIL_PATH = '/budgets/export-mail';
+
+/**
+ * Timatic decodes a path and ignores extra slashes before it routes it, so the path is judged on
+ * what Timatic will see, not on how it is spelled.
+ */
+export function sendsMail(pathname) {
+  try {
+    return decodeURIComponent(pathname).includes('export-mail');
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * A request an agent composed. The path is untrusted, so it may only read, or book hours and
+ * events, and only on the host the token was issued by: the token must never reach another one.
+ * A read that makes Timatic send mail needs `mayMail`, which only a tool the user confirms sets.
+ */
+export async function requestForAgent({ baseUrl, token }, method, path, body, { mayMail = false } = {}) {
+  const base = new URL(baseUrl);
+  const url = path.startsWith('/') ? new URL(`${baseUrl}${path}`) : null;
+
+  if (url?.origin !== base.origin) {
+    throw new ApiError(0, `"${path}" is not a path of the Timatic api; start it with a slash.`);
+  }
+
+  const pathWithinApi = url.pathname.slice(base.pathname.replace(/\/$/, '').length);
+
+  if (method !== 'GET' && !(method === 'POST' && POSTABLE_PATHS.includes(pathWithinApi))) {
+    throw new ApiError(0, `Only GET, and POST to ${POSTABLE_PATHS.join(' or ')}, are allowed; not ${method} ${pathWithinApi}.`);
+  }
+
+  if (!mayMail && sendsMail(url.pathname)) {
+    throw new ApiError(0, `${pathWithinApi} makes Timatic send an email, so it goes only through the export tool, which asks the user first.`);
+  }
+
+  return request(baseUrl, path, { method, token, body });
+}
+
+/**
+ * Changes or deletes an entry for an agent. Timatic lets some users change the entries of others;
+ * an agent may not, whatever its user is allowed to.
+ */
+export async function changeOwnEntry({ baseUrl, token, user }, method, entryId, body) {
+  const path = ENTRY_PATH.replace('{entryId}', encodeURIComponent(entryId));
+  const { data } = await request(baseUrl, path, { token });
+
+  if (String(data.attributes.userId) !== String(user.id)) {
+    throw new ApiError(0, `Entry ${entryId} belongs to ${data.attributes.userFullName ?? 'someone else'}. Only the user's own entries can be changed here.`);
+  }
+
+  return request(baseUrl, path, { method, token, body });
+}
+
 /**
  * Every resource behind a json:api index, following its pagination.
  */
