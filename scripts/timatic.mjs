@@ -12,7 +12,7 @@ import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, queuedCount, sendEvents, t
 import { login, logout } from './lib/oauth.mjs';
 import { loadSession, pruneSessions, saveSession } from './lib/session.mjs';
 import { recentPrompts, rememberPrompt, summarize, SUMMARIZING_ENV, summaryKey } from './lib/summary.mjs';
-import { resolveTicket, ticketFromBranch } from './lib/ticket.mjs';
+import { findTicket, ticketFromBranch, ticketFromGitCommand, typedText } from './lib/ticket.mjs';
 
 async function readStdin() {
   if (process.stdin.isTTY) {
@@ -55,30 +55,49 @@ const MAX_HELD_EVENTS = 20;
  * @returns {Array<object>}
  */
 export function handleHook(name, input, { now = new Date(), branchTicket } = {}) {
-  const sessionId = input.session_id;
-  const session = loadSession(sessionId);
   const { directory, config } = findProject(input.cwd);
   const project = config ?? {};
+  const pattern = project.ticketPattern;
+  const gitTicket = name === 'command-run' ? ticketFromGitCommand(input.tool_input?.command, pattern) : null;
 
-  if (typeof input.session_title === 'string' && input.session_title.trim() !== '') {
-    session.title = input.session_title.trim();
+  // Runs on every shell command, next to the other hooks of the session, so it only writes when it has to.
+  if (name === 'command-run' && gitTicket === null) {
+    return [];
   }
 
-  const { ticket, ticketSource } = resolveTicket(session, {
-    prompt: name === 'prompt-submitted' ? input.prompt : null,
-    title: session.title,
-    branchTicket: branchTicket === undefined ? ticketFromBranch(input.cwd || directory, project.ticketPattern) : branchTicket,
-    pattern: project.ticketPattern,
-  });
+  const sessionId = input.session_id;
+  const session = loadSession(sessionId);
 
-  session.ticket = ticket;
-  session.ticketSource = ticketSource;
+  const title = typeof input.session_title === 'string' ? input.session_title.trim() : '';
+
+  // Each ticket the session itself comes across replaces the one before. The branch is only read
+  // where the session starts: the folder Claude moves into later may be switched by another session,
+  // and a compacted or resumed session may by then run in such a folder.
+  const startsFresh = name === 'session-start' && (input.source ?? 'startup') === 'startup';
+  const seenTickets = [
+    startsFresh ? (branchTicket === undefined ? ticketFromBranch(input.cwd || directory, pattern) : branchTicket) : null,
+    title !== '' && title !== session.title ? findTicket(title, pattern) : null,
+    name === 'prompt-submitted' ? findTicket(typedText(input.prompt), pattern) : null,
+    name === 'question-answered' ? findTicket(Object.values(input.tool_response?.answers ?? {}).join('\n'), pattern) : null,
+    gitTicket,
+  ].filter(Boolean);
+
+  if (title !== '') {
+    session.title = title;
+  }
+
+  if (seenTickets.length > 0) {
+    session.ticket = seenTickets.at(-1);
+  }
+
+  const ticket = session.ticket ?? null;
 
   let eventTypeId = null;
   let startedAt = null;
 
   switch (name) {
     case 'session-start':
+    case 'command-run':
       break;
     case 'prompt-submitted':
       // No start: Timatic estimates the time spent writing the prompt itself.

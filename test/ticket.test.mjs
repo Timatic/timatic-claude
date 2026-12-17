@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { findTicket, resolveTicket, ticketFromBranch } from '../scripts/lib/ticket.mjs';
+import { findTicket, ticketFromBranch, ticketInBranch, ticketFromGitCommand, typedText } from '../scripts/lib/ticket.mjs';
 
 test('finds the last ticket key in a text', () => {
   assert.equal(findTicket('Do it like TIM-12, but for TIM-345 please'), 'TIM-345');
@@ -28,37 +28,27 @@ test('reads the ticket from the git branch, also in lower case', () => {
   assert.equal(ticketFromBranch(repository), 'ABC-123');
 });
 
+test('takes the key that starts a part of the branch name, not a word or version further on', () => {
+  assert.equal(ticketInBranch('feature/abc-24-release-6.0.1'), 'ABC-24');
+  assert.equal(ticketInBranch('chore/laravel-api-foundation-3'), null);
+  assert.equal(ticketInBranch('build/release-0.3.2'), null);
+});
+
 test('finds no branch ticket outside a git repository', () => {
   assert.equal(ticketFromBranch(mkdtempSync(join(tmpdir(), 'timatic-nogit-'))), null);
 });
 
-test('a ticket from a prompt beats the branch and sticks for later turns', () => {
-  const first = resolveTicket({}, { prompt: 'fix ABC-2', branchTicket: 'BR-3' });
-  assert.deepEqual(first, { ticket: 'ABC-2', ticketSource: 'prompt' });
-
-  assert.deepEqual(resolveTicket(first, { prompt: 'and the tests', branchTicket: 'BR-3' }), first);
+test('leaves out what other agents, notifications and quoted answers put in a prompt', () => {
+  assert.equal(findTicket(typedText('<agent-message from="a1">done with ABC-22</agent-message> now ABC-26')), 'ABC-26');
+  assert.equal(findTicket(typedText('[assistant-quote-1] <assistant_citations>the ABC-22 checkout</assistant_citations> ok')), null);
+  assert.equal(findTicket(typedText('<task-notification>ABC-22 finished')), null);
+  assert.equal(typedText('[T3 Code: the agent in T3 thread "x" sent this message, not the user.] Work on ABC-22'), '');
 });
 
-test('falls back to the branch', () => {
-  assert.deepEqual(resolveTicket({}, { prompt: 'hello', branchTicket: 'BR-3' }), { ticket: 'BR-3', ticketSource: 'branch' });
-  assert.deepEqual(resolveTicket({}, { prompt: 'hello', branchTicket: null }), { ticket: null, ticketSource: null });
-});
-
-test('follows a branch switch', () => {
-  const session = { ticket: 'BR-3', ticketSource: 'branch' };
-
-  assert.deepEqual(resolveTicket(session, { branchTicket: 'BR-4' }), { ticket: 'BR-4', ticketSource: 'branch' });
-});
-
-test('takes the ticket from the session title before the branch', () => {
-  assert.deepEqual(
-    resolveTicket({}, { prompt: 'hello', title: 'DK-11: shared package', branchTicket: 'BR-3' }),
-    { ticket: 'DK-11', ticketSource: 'title' },
-  );
-});
-
-test('a ticket from a prompt beats the session title', () => {
-  const session = { ticket: 'ABC-2', ticketSource: 'prompt' };
-
-  assert.deepEqual(resolveTicket(session, { prompt: 'and the tests', title: 'DK-11: shared package' }), session);
+test('reads the ticket of the branch a git command switches to', () => {
+  assert.equal(ticketFromGitCommand('cd api && git switch -q -c feature/abc-22-glossary --no-track origin/main'), 'ABC-22');
+  assert.equal(ticketFromGitCommand('B=feature/ABC-24-cleanup\ngit -C $r worktree add --quiet -b $B "$W" origin/main'), 'ABC-24');
+  assert.equal(ticketFromGitCommand('git checkout -b fix/abc-3-x && git commit -m "like ABC-9"'), 'ABC-3');
+  assert.equal(ticketFromGitCommand('git status && echo ABC-5'), null);
+  assert.equal(ticketFromGitCommand('git worktree add -q --no-track -b fix/12-ticket-van-de-sessie ../timatic-claude-12 origin/main'), null);
 });

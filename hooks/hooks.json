@@ -46,6 +46,17 @@
             "timeout": 90
           }
         ]
+      },
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/timatic.mjs\" hook command-run",
+            "async": true,
+            "timeout": 10
+          }
+        ]
       }
     ]
   }

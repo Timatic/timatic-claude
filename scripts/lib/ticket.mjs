@@ -36,7 +36,23 @@ export function findTicket(text, pattern) {
 
 /**
  * Branches are commonly named after their ticket, as in feature/ABC-123-short-title, and often in
- * lower case, so the key is matched case insensitively. A detached head has no branch to read.
+ * lower case. The key starts a part of the name, so words and versions further on
+ * (laravel-api-foundation-3, release-6.0.1) are not taken for one.
+ */
+export function ticketInBranch(branch, pattern) {
+  if (typeof branch !== 'string') {
+    return null;
+  }
+
+  const keyStartingAPart = new RegExp(`(?:^|/)(${compile(pattern).source})(?=[-_/]|$)`, 'g');
+
+  return [...branch.toUpperCase().matchAll(keyStartingAPart)]
+    .map((match) => match[1])
+    .find((key) => !NOT_A_TICKET.test(key)) ?? null;
+}
+
+/**
+ * A detached head has no branch to read.
  */
 export function ticketFromBranch(cwd, pattern) {
   try {
@@ -47,38 +63,47 @@ export function ticketFromBranch(cwd, pattern) {
       timeout: 2000,
     }).trim();
 
-    return findTicket(branch.toUpperCase(), pattern);
+    return ticketInBranch(branch, pattern);
   } catch {
     return null;
   }
 }
 
 /**
- * Picks the ticket for this turn: one named in a prompt replaces an earlier one, then the session
- * title (often renamed after the ticket), and the branch only fills in when neither named one.
- *
- * @returns {{ticket: ?string, ticketSource: ?string}}
+ * Text that came along with a prompt but was not typed by the user: messages from other agents,
+ * task notifications and quoted assistant answers. A ticket in there is context, not the work.
  */
-export function resolveTicket(session, { prompt, title, branchTicket, pattern }) {
-  const fromPrompt = findTicket(prompt, pattern);
+const NOT_TYPED = /<(agent-message|task-notification|assistant_citations|t3_context)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/g;
 
-  if (fromPrompt) {
-    return { ticket: fromPrompt, ticketSource: 'prompt' };
+export function typedText(prompt) {
+  if (typeof prompt !== 'string' || prompt.startsWith('[T3 Code: the agent')) {
+    return '';
   }
 
-  if (session.ticket && session.ticketSource !== 'branch' && session.ticketSource !== 'title') {
-    return { ticket: session.ticket, ticketSource: session.ticketSource };
+  return prompt.replace(NOT_TYPED, '');
+}
+
+const BRANCH_COMMAND = /\bgit\b[^\n;&|]*?\b(switch|checkout|worktree\s+add)\b([^\n;&|]*)/g;
+
+/**
+ * The ticket of the last branch or worktree a shell command switches to. Only the branch name is
+ * read, case insensitively, and one kept in a variable is looked up where the command sets it.
+ */
+export function ticketFromGitCommand(command, pattern) {
+  if (typeof command !== 'string') {
+    return null;
   }
 
-  const fromTitle = findTicket(title, pattern);
+  const tickets = [...command.matchAll(BRANCH_COMMAND)].map(([, action, rest]) => {
+    const args = rest.trim().split(/\s+/).map((arg) => arg.replace(/^["']|["']$/g, ''));
+    const flag = args.findIndex((arg) => /^-[bcBC]$/.test(arg));
+    const positional = args.filter((arg) => !arg.startsWith('-'));
+    const branch = flag !== -1 ? args[flag + 1] : positional[action.startsWith('worktree') ? 1 : 0];
+    const variable = branch?.match(/^\$\{?(\w+)\}?$/)?.[1];
+    const name = variable ? command.match(new RegExp(`\\b${variable}=["']?([^\\s"';&|]+)`))?.[1] : branch;
 
-  if (fromTitle) {
-    return { ticket: fromTitle, ticketSource: 'title' };
-  }
+    return ticketInBranch(name, pattern);
+  });
 
-  if (branchTicket) {
-    return { ticket: branchTicket, ticketSource: 'branch' };
-  }
-
-  return { ticket: session.ticket ?? null, ticketSource: session.ticketSource ?? null };
+  return tickets.filter(Boolean).at(-1) ?? null;
 }

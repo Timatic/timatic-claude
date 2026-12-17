@@ -57,11 +57,11 @@ test('a session titled after a ticket books the prompt on that ticket', () => {
   const [event] = handleHook('prompt-submitted', {
     session_id: 's10',
     cwd: project,
-    prompt: 'set up the shared package',
-    session_title: 'DK-11: shared package and template foundations',
+    prompt: 'set up the order export',
+    session_title: 'ABC-11: order export',
   }, { branchTicket: null });
 
-  assert.equal(event.ticket, 'DK-11');
+  assert.equal(event.ticket, 'ABC-11');
 });
 
 test('Claude finishing a response is not a user action and sends nothing', () => {
@@ -83,12 +83,52 @@ test('an answered question spans the time the user took to answer', () => {
   assert.equal(event.startedAt.toISOString(), '2026-10-15T10:00:00.000Z');
 });
 
-test('the ticket comes from the git branch when the prompt names none', () => {
+test('the ticket comes from the git branch the session starts in', () => {
   execFileSync('git', ['init', '-q', '-b', 'TIM-77-export'], { cwd: project });
+  handleHook('session-start', { session_id: 's4', cwd: project });
 
   const [event] = handleHook('prompt-submitted', { session_id: 's4', cwd: project, prompt: 'Add a csv export' });
 
   assert.equal(event.ticket, 'TIM-77');
+});
+
+test('a branch another session switched to in a folder Claude moved into is not read', () => {
+  const repository = join(project, 'api');
+  mkdirSync(repository);
+  execFileSync('git', ['init', '-q', '-b', 'feature/abc-22-glossary'], { cwd: repository });
+  handleHook('session-start', { session_id: 's13', cwd: project });
+
+  const [event] = handleHook('prompt-submitted', { session_id: 's13', cwd: repository, prompt: 'which IP is whitelisted?' });
+
+  assert.equal(event.ticket, null);
+});
+
+test('a compacted session does not read the branch of the folder it moved into', () => {
+  handleHook('prompt-submitted', { session_id: 's15', cwd: project, prompt: 'work on ABC-24' });
+
+  handleHook('session-start', { session_id: 's15', cwd: project, source: 'compact' }, { branchTicket: 'ABC-22' });
+
+  const [event] = handleHook('prompt-submitted', { session_id: 's15', cwd: project, prompt: 'go on' });
+
+  assert.equal(event.ticket, 'ABC-24');
+});
+
+test('the latest ticket the session comes across wins', () => {
+  handleHook('session-start', { session_id: 's14', cwd: project, session_title: 'ABC-26: invoice import' }, { branchTicket: null });
+  handleHook('command-run', { session_id: 's14', cwd: project, tool_input: { command: 'git switch -c feature/abc-22-glossary' } });
+  const [afterBranch] = handleHook('prompt-submitted', { session_id: 's14', cwd: project, prompt: 'go on', session_title: 'ABC-26: invoice import' });
+
+  handleHook('question-asked', { session_id: 's14', cwd: project, tool_use_id: 't1' });
+  const [afterAnswer] = handleHook('question-answered', {
+    session_id: 's14',
+    cwd: project,
+    tool_use_id: 't1',
+    tool_response: { answers: { 'Which ticket? Your branch belongs to ABC-22.': 'ABC-24' } },
+  });
+
+  const [afterRename] = handleHook('prompt-submitted', { session_id: 's14', cwd: project, prompt: 'go on', session_title: 'ABC-30: rename' });
+
+  assert.deepEqual([afterBranch.ticket, afterAnswer.ticket, afterRename.ticket], ['ABC-22', 'ABC-24', 'ABC-30']);
 });
 
 test('the hook posts the event to Timatic and stays silent', async () => {
