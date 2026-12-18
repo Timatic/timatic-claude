@@ -23,7 +23,7 @@ Load the tools you need in one ToolSearch call. Fetch per day, and go beyond thi
 | Source | Call |
 |---|---|
 | Existing entries | `GET /entries?filter[userId]={id}&filter[startedAt][gte]=…&filter[startedAt][lte]=…&sort=startedAt&page[size]=100`. `endpoints` names the user id. `filter[date]` does not exist here. |
-| Suggestions | `GET /entry-suggestions?filter[date][gte]={day}&filter[date][lte]={day}&include=activities,ticket&page[size]=100` |
+| Suggestions | `GET /entry-suggestions?filter[date][gte]={day}&filter[date][lte]={day}&include=suggestionBlocks,ticket&page[size]=100` |
 | Events | `GET /events?filter[endedAt][gte]=…&filter[endedAt][lte]=…&page[size]=100&fields[events]=sourceId,endedAt,title`: what each source delivered, for step 8 |
 | Commits | The user's own commits in each tracked repository, with the `git log` below |
 | Calendar | The events of the day, when a calendar is connected |
@@ -48,9 +48,9 @@ Mail and chat contain passwords, licence keys and personal matters. Never repeat
 
 Existing entries are fixed: never book over them. Fill the rest, in this order of trust:
 
-1. **Suggestions.** Start here. Judge each *activity*, not the suggestion as a whole: one suggestion can bundle a meeting with evening browsing.
-2. **Calendar.** Meetings with other people, when not declined. The live calendar beats a calendar activity in a suggestion, because a moved meeting can stay behind in Timatic at its old time. A meeting keeps its time, also when there are prompts or messages during it: people steer Claude from a meeting. Only a cancelled one drops out, and that often happens in chat: when the user never answered the invitation or has traces of other work during it, look at the messages they received around its start.
-3. **Mail, chat and commits.** They fill what Timatic missed. They also overrule a weak activity: an open browser tab or a created branch says less than messages about something else.
+1. **Suggestions.** Start here. Judge each *suggestion block*, not the suggestion as a whole: one suggestion can bundle a meeting with evening browsing.
+2. **Calendar.** Meetings with other people, when not declined. The live calendar beats a calendar item in a suggestion, because a moved meeting can stay behind in Timatic at its old time. A meeting keeps its time, also when there are prompts or messages during it: people steer Claude from a meeting. Only a cancelled one drops out, and that often happens in chat: when the user never answered the invitation or has traces of other work during it, look at the messages they received around its start.
+3. **Mail, chat and commits.** They fill what Timatic missed. They also overrule a weak suggestion block: an open browser tab or a created branch says less than messages about something else.
 
 What is left is a gap, with a proposed answer:
 
@@ -67,14 +67,14 @@ Gaps exist only between the first and the last work of the day that a source or 
 
 **Blocks.** Merge consecutive work on one ticket into one entry and round to the nearest quarter. When several stories of one epic alternate within the hour, book the block on the epic instead of slicing it. Pieces under 15 minutes disappear into the block around them when that is for the same customer. For another customer a piece of 8 minutes or more gets its own quarter, so no client pays for another; anything shorter disappears. Rounding must not make the day longer than the time that was covered.
 
-**Outside working hours** client work is booked like any other, with two traces in a quarter, or one that matches an activity. Name what you left out as too thin. Work the rules exclude does not compete for these quarters.
+**Outside working hours** client work is booked like any other, with two traces in a quarter, or one that matches a suggestion block. Name what you left out as too thin. Work the rules exclude does not compete for these quarters.
 
 ## 4. Find the ticket
 
 Book on a ticket: an entry without one is accepted, but does not reach a ticket system or Tempo. Look in this order:
 
 1. The suggestion's ticket.
-2. A key in the activity title or URL (`selectedIssue=TIC-12`, `TIC-12: Sync …`), in the branch name or in the calendar title.
+2. A key in the title or URL of a suggestion block (`selectedIssue=TIC-12`, `TIC-12: Sync …`), in the branch name or in the calendar title.
 3. How the same meeting or work was booked before: `GET /entries?filter[userId]={id}&filter[customerId]={customer}&sort=-startedAt&page[size]=100`.
 4. `GET /tickets?filter[customerId]={customer}&filter[search]={words}`. That list is incomplete, so fall back on a search in the ticket system itself when it is connected.
 5. **A relevant epic**, when the exact ticket cannot be told: the epic above a related ticket, one this kind of work was booked on before (`ticketType` "Epic" in earlier entries), or an open epic of the project in the ticket system.
@@ -118,7 +118,7 @@ Post to `/entries`, one day at a time:
 }}}
 ```
 
-- **One entry per block**, not per activity as the `post` tool describes: that is for booking a single suggestion as it is.
+- **One entry per block**, not per suggestion block as the `post` tool describes: that is for booking a single suggestion as it is.
 - **Ticket title** without the key in front, when the title repeats it.
 - **Settlement**, exactly one: the ticket's `budgetId`; without a budget `isInternal: true` for internal work, otherwise `isPaidPerHour: true`.
 - **Link the suggestion** with `entrySuggestionId` when the entry rests on one; with several, the one with the most time. One suggestion may carry several entries. Do not link when the time is booked on something else than the suggestion was about: Timatic learns from the link how to book the next one. Post the linked entries first and a day in one go, without a trial entry: Timatic rebuilds the open suggestions a minute after the first booking and gives them new ids, and a link to an old id is dropped without an error. If the answers took a while, fetch the suggestions again before posting.
