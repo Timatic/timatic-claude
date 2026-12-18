@@ -12,7 +12,7 @@ import { buildEvent, EVENT_TYPES, keepQueuedEventsOf, queuedCount, sendEvents, t
 import { login, logout } from './lib/oauth.mjs';
 import { loadSession, pruneSessions, saveSession } from './lib/session.mjs';
 import { recentPrompts, rememberPrompt, summarize, SUMMARIZING_ENV, summaryKey } from './lib/summary.mjs';
-import { findTicket, ticketFromBranch, ticketFromGitCommand, typedText } from './lib/ticket.mjs';
+import { findTicket, isSentByAgent, ticketFromBranch, ticketFromGitCommand, typedText } from './lib/ticket.mjs';
 
 async function readStdin() {
   if (process.stdin.isTTY) {
@@ -100,6 +100,10 @@ export function handleHook(name, input, { now = new Date(), branchTicket } = {})
     case 'command-run':
       break;
     case 'prompt-submitted':
+      if (isSentByAgent(input.prompt)) {
+        break;
+      }
+
       // No start: Timatic estimates the time spent writing the prompt itself.
       eventTypeId = EVENT_TYPES.promptSubmitted;
       session.recentPrompts = rememberPrompt(session.recentPrompts, input.prompt, now);
