@@ -49,6 +49,7 @@ test('recognises a prompt an agent, a notification or a scheduled task sent', ()
   assert.equal(isSentByAgent('[T3 Code: the agent in T3 thread "x" sent this message, not the user.] Work on ABC-22'), true);
   assert.equal(isSentByAgent('[T3 Code: scheduled task "t1" sent this prompt, not the user typing in this chat.] Check'), true);
   assert.equal(isSentByAgent('<task-notification>\n<status>completed</status>'), true);
+  assert.equal(isSentByAgent('<agent-message from="a1">Review done, no findings.</agent-message>'), true);
   assert.equal(isSentByAgent('<scheduled-task name="monthly-hours-reporting">'), true);
   assert.equal(isSentByAgent('Update on pull request #233 (https://github.com/a/b/pull/233), which T3 Code is watching for you:'), true);
   assert.equal(isSentByAgent('Pull request #45 (https://github.com/a/b/pull/45) was merged into main by tom as 3eb89e0, so T3 Code stopped watching it.'), true);
@@ -57,6 +58,7 @@ test('recognises a prompt an agent, a notification or a scheduled task sent', ()
 
 test('keeps a prompt the user typed as their own', () => {
   assert.equal(isSentByAgent('Pull request #45 is merged, tag it'), false);
+  assert.equal(isSentByAgent('<agent-message from="a1">Review done</agent-message> now fix the tests'), false);
   assert.equal(isSentByAgent('[assistant-quote-1] <assistant_citations>the export</assistant_citations> why?'), false);
   assert.equal(isSentByAgent('Context handoff (delta_since_target_last_seen):\n...\nUser message:\nmake it red'), false);
   assert.equal(isSentByAgent('You are in a side chat beside the main thread. ... why is this slow?'), false);

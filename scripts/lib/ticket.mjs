@@ -77,7 +77,6 @@ const NOT_TYPED = /<(agent-message|task-notification|assistant_citations|t3_cont
 
 const SENT_BY_AGENT = [
   /^\[T3 Code: /,
-  /^<task-notification>/,
   /^<scheduled-task\b/,
   /^Update on pull request #\d+ \(\S+\), which T3 Code is watching/,
   /^Pull request #\d+ \(\S+\) was .*T3 Code stopped watching/,
@@ -87,7 +86,7 @@ const SENT_BY_AGENT = [
 export function isSentByAgent(prompt) {
   const opening = typeof prompt === 'string' ? prompt.trimStart() : '';
 
-  return SENT_BY_AGENT.some((pattern) => pattern.test(opening));
+  return SENT_BY_AGENT.some((pattern) => pattern.test(opening)) || (opening !== '' && opening.replace(NOT_TYPED, '').trim() === '');
 }
 
 export function typedText(prompt) {

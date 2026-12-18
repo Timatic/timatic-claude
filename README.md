@@ -146,9 +146,10 @@ receives the entries.
 | You send a prompt | `UserPromptSubmit` | `claude_prompt_submitted` | Ends when you send it; Timatic estimates the time spent writing |
 | You answer a question from Claude | `PostToolUse` on `AskUserQuestion` | `claude_question_answered` | From the question to your answer |
 
-A prompt you did not type is not sent: a message from another agent, a pull request update or a
-task notification, or a scheduled task. These are recognised by how they open (`[T3 Code: `,
-`<task-notification>`, `<scheduled-task`, `Update on pull request #`, `Pull request #… was merged`).
+A prompt you did not type is not sent: a message or report from another agent, a pull request
+update, a task notification or a scheduled task. Such a prompt is recognised by how it opens
+(`[T3 Code: `, `<scheduled-task`, `Update on pull request #`, `Pull request #… was merged`), or by
+holding nothing but `<agent-message>` or `<task-notification>` blocks.
 
 Each event carries:
 
