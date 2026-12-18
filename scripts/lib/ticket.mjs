@@ -75,8 +75,23 @@ export function ticketFromBranch(cwd, pattern) {
  */
 const NOT_TYPED = /<(agent-message|task-notification|assistant_citations|t3_context)\b[^>]*>[\s\S]*?(?:<\/\1>|$)/g;
 
+const SENT_BY_AGENT = [
+  /^\[T3 Code: /,
+  /^<task-notification>/,
+  /^<scheduled-task\b/,
+  /^Update on pull request #\d+ \(\S+\), which T3 Code is watching/,
+  /^Pull request #\d+ \(\S+\) was .*T3 Code stopped watching/,
+  /^Continue where you left off\. Your last turn was cut short/,
+];
+
+export function isSentByAgent(prompt) {
+  const opening = typeof prompt === 'string' ? prompt.trimStart() : '';
+
+  return SENT_BY_AGENT.some((pattern) => pattern.test(opening));
+}
+
 export function typedText(prompt) {
-  if (typeof prompt !== 'string' || prompt.startsWith('[T3 Code: the agent')) {
+  if (typeof prompt !== 'string' || isSentByAgent(prompt)) {
     return '';
   }
 

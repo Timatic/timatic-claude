@@ -4,7 +4,7 @@ import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { findTicket, ticketFromBranch, ticketInBranch, ticketFromGitCommand, typedText } from '../scripts/lib/ticket.mjs';
+import { findTicket, isSentByAgent, ticketFromBranch, ticketInBranch, ticketFromGitCommand, typedText } from '../scripts/lib/ticket.mjs';
 
 test('finds the last ticket key in a text', () => {
   assert.equal(findTicket('Do it like TIM-12, but for TIM-345 please'), 'TIM-345');
@@ -43,6 +43,23 @@ test('leaves out what other agents, notifications and quoted answers put in a pr
   assert.equal(findTicket(typedText('[assistant-quote-1] <assistant_citations>the ABC-22 checkout</assistant_citations> ok')), null);
   assert.equal(findTicket(typedText('<task-notification>ABC-22 finished')), null);
   assert.equal(typedText('[T3 Code: the agent in T3 thread "x" sent this message, not the user.] Work on ABC-22'), '');
+});
+
+test('recognises a prompt an agent, a notification or a scheduled task sent', () => {
+  assert.equal(isSentByAgent('[T3 Code: the agent in T3 thread "x" sent this message, not the user.] Work on ABC-22'), true);
+  assert.equal(isSentByAgent('[T3 Code: scheduled task "t1" sent this prompt, not the user typing in this chat.] Check'), true);
+  assert.equal(isSentByAgent('<task-notification>\n<status>completed</status>'), true);
+  assert.equal(isSentByAgent('<scheduled-task name="monthly-hours-reporting">'), true);
+  assert.equal(isSentByAgent('Update on pull request #233 (https://github.com/a/b/pull/233), which T3 Code is watching for you:'), true);
+  assert.equal(isSentByAgent('Pull request #45 (https://github.com/a/b/pull/45) was merged into main by tom as 3eb89e0, so T3 Code stopped watching it.'), true);
+  assert.equal(isSentByAgent('Continue where you left off. Your last turn was cut short, so a command may still run.'), true);
+});
+
+test('keeps a prompt the user typed as their own', () => {
+  assert.equal(isSentByAgent('Pull request #45 is merged, tag it'), false);
+  assert.equal(isSentByAgent('[assistant-quote-1] <assistant_citations>the export</assistant_citations> why?'), false);
+  assert.equal(isSentByAgent('Context handoff (delta_since_target_last_seen):\n...\nUser message:\nmake it red'), false);
+  assert.equal(isSentByAgent('You are in a side chat beside the main thread. ... why is this slow?'), false);
 });
 
 test('reads the ticket of the branch a git command switches to', () => {

@@ -64,6 +64,16 @@ test('a session titled after a ticket books the prompt on that ticket', () => {
   assert.equal(event.ticket, 'ABC-11');
 });
 
+test('a prompt an agent sent is not sent as activity of the user', () => {
+  const events = handleHook('prompt-submitted', {
+    session_id: 's30',
+    cwd: project,
+    prompt: 'Update on pull request #233 (https://github.com/a/b/pull/233), which T3 Code is watching for you: checks passed.',
+  });
+
+  assert.deepEqual(events, []);
+});
+
 test('Claude finishing a response is not a user action and sends nothing', () => {
   assert.throws(() => handleHook('response-completed', { session_id: 's2', cwd: project }), /Unknown hook/);
 });
