@@ -52,12 +52,13 @@ Existing entries are fixed: never book over them. Fill the rest, in this order o
 2. **Calendar.** Meetings with other people, when not declined. The live calendar beats a calendar activity in a suggestion, because a moved meeting can stay behind in Timatic at its old time. A meeting keeps its time, also when there are prompts or messages during it: people steer Claude from a meeting. Only a cancelled one drops out, and that often happens in chat: when the user never answered the invitation or has traces of other work during it, look at the messages they received around its start.
 3. **Mail, chat and commits.** They fill what Timatic missed. They also overrule a weak activity: an open browser tab or a created branch says less than messages about something else.
 
-What is left is a gap, with a proposed answer:
+What is left is untraced time. People are planned on one customer and project per day, so:
 
-- **Directly after a meeting:** the user is usually processing it, the minutes and the action points. Propose the meeting's ticket, at most as long as the meeting itself and never more than an hour. The rest of the gap falls under the next rule; when both give the same ticket it is one gap.
-- **Any other gap:** propose the ticket for unexplained time from the rules.
+- **Up to 15 minutes:** the block before it runs on. No question.
+- **Longer:** a gap. Billing it to a client without asking is not fair, so the user decides whether it was internal work or work for the customer. Propose the ticket for unexplained time from the rules, and always offer the task worked on before the gap as the other option.
+- **Directly after a meeting** the user is usually processing it, the minutes and the action points. Offer the meeting's ticket as an option too, at most as long as the meeting itself and never more than an hour; the proposal stays the ticket for unexplained time.
 
-Gaps exist only between the first and the last work of the day that a source or an existing entry shows, and only within the working hours of a working day. Never pad the start or the end of a day to reach those hours: without a trace, nothing says the user was working. A working day without any trace stays empty; name it in the report. No gaps on leave, sick days or holidays: if there are traces of work on such a day, ask what to book. Look for gaps after rounding to quarters; one loose quarter is not a gap, so let the block before it run on. Keep the lunch from the rules free where there is no trace of work. If that whole period is filled with work, do not cut into it; mention it in the report.
+Gaps exist only between the first and the last work of the day that a source or an existing entry shows, and only within the working hours of a working day. Never pad the start or the end of a day to reach those hours: without a trace, nothing says the user was working. A working day without any trace stays empty; name it in the report. No gaps on leave, sick days or holidays: if there are traces of work on such a day, ask what to book. Look for gaps after rounding to quarters. Keep the lunch from the rules free where there is no trace of work. If that whole period is filled with work, do not cut into it; mention it in the report.
 
 **Reading the evidence**
 - A typed prompt or a sent message proves the user was there. A prompt that an agent, a notification or a scheduled task sent to Claude does not. From plugin version 0.5.2 on these are no longer sent to Timatic; a prompt event from before that may still be one. A commit is weaker, because agents commit while the user does something else. A browser tab can simply have been open.
@@ -85,14 +86,14 @@ Then read `GET /tickets/{key}` for each ticket. It gives the current `customerId
 
 ## 5. Ask about the gaps
 
-Ask once, for all days together, before booking anything. Per gap: the day and local time, what came before and after it, and the proposed answer. That context is what helps the user remember.
+Ask once, for all days together, before booking anything. Per gap: the day and local time, what came before and after it, the proposed answer and the other options. That context is what helps the user remember.
 
-- Up to four gaps: AskUserQuestion, one question per gap, the proposed answer first and marked "(Recommended)". Add another option only when there is a real hint for it.
+- Up to four gaps: AskUserQuestion, one question per gap, the proposed answer first and marked "(Recommended)", then the task before the gap, and the meeting's ticket after a meeting. Add another option only when there is a real hint for it.
 - More than four: one numbered list in a normal message.
 
 > Do you remember what you did in these gaps?
-> 1. **Tue 3 March 10:30–11:15**, after your review for Acme and before the stand-up. Your calendar said "Write proposal". → TIC-40, internal conversations?
-> 2. **Tue 3 March 15:00–15:45**, after the planning meeting with Globex. → GLX-8, minutes and action points?
+> 1. **Tue 3 March 10:30–11:15**, after your review for Acme and before the stand-up. Your calendar said "Write proposal". → TIC-40, internal conversations? Or ACME-12, the review before it?
+> 2. **Tue 3 March 15:00–15:45**, after the planning meeting with Globex. → TIC-40, internal conversations? Or GLX-8, minutes and action points?
 
 "I don't know", or no answer for one of the gaps, means the proposed answer. A question dismissed as a whole is not an answer: book nothing and say so.
 
