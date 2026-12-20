@@ -54,7 +54,7 @@ Existing entries are fixed: never book over them. Fill the rest, in this order o
 
 What is left is untraced time. People are planned on one customer and project per day, so:
 
-- **Up to 15 minutes:** the block before it runs on. No question.
+- **Up to 30 minutes:** the block before it runs on. No question, for the ease of the user.
 - **Longer:** a gap. Billing it to a client without asking is not fair, so the user decides whether it was internal work or work for the customer. Propose the ticket for unexplained time from the rules, and always offer the task worked on before the gap as the other option.
 - **Directly after a meeting** the user is usually processing it, the minutes and the action points. Offer the meeting's ticket as an option too, at most as long as the meeting itself and never more than an hour; the proposal stays the ticket for unexplained time.
 
