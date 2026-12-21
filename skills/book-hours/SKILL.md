@@ -52,10 +52,10 @@ Existing entries are fixed: never book over them. Fill the rest, in this order o
 2. **Calendar.** Meetings with other people, when not declined. The live calendar beats a calendar activity in a suggestion, because a moved meeting can stay behind in Timatic at its old time. A meeting keeps its time, also when there are prompts or messages during it: people steer Claude from a meeting. Only a cancelled one drops out, and that often happens in chat: when the user never answered the invitation or has traces of other work during it, look at the messages they received around its start.
 3. **Mail, chat and commits.** They fill what Timatic missed. They also overrule a weak activity: an open browser tab or a created branch says less than messages about something else.
 
-What is left is untraced time. People are planned on one customer and project per day, so:
+What is left is untraced time. People often plan their work for a day: a block in the calendar, a day in a planning tool, or a fixed day in the rules. That planned work is the likeliest answer for untraced time; without a plan, the other work of that day is.
 
 - **Up to 30 minutes:** the block before it runs on. No question, for the ease of the user.
-- **Longer:** a gap. Billing it to a client without asking is not fair, so the user decides whether it was internal work or work for the customer. Propose internal time: `isInternal: true` without a ticket, or the ticket for unexplained time when the rules name one. Always offer the task worked on before the gap as the other option.
+- **Longer:** a gap. Billing it to a client without asking is not fair, so the user decides whether it was internal work or work for the customer. Propose internal time: `isInternal: true` without a ticket, or the ticket for unexplained time when the rules name one. Always offer the work planned for that time or day as the other option; without a plan, the task worked on before the gap.
 - **Directly after a meeting** the user is usually processing it, the minutes and the action points. Offer the meeting's ticket as an option too, at most as long as the meeting itself and never more than an hour; the proposal stays internal time.
 
 Gaps exist only between the first and the last work of the day that a source or an existing entry shows, and only within the working hours of a working day. Never pad the start or the end of a day to reach those hours: without a trace, nothing says the user was working. A working day without any trace stays empty; name it in the report. No gaps on leave, sick days or holidays: if there are traces of work on such a day, ask what to book. Look for gaps after rounding to quarters. Keep the lunch from the rules free where there is no trace of work. If that whole period is filled with work, do not cut into it; mention it in the report.
@@ -64,7 +64,7 @@ Gaps exist only between the first and the last work of the day that a source or 
 - A typed prompt or a sent message proves the user was there. A prompt that an agent, a notification or a scheduled task sent to Claude does not. From plugin version 0.5.2 on these are no longer sent to Timatic; a prompt event from before that may still be one. A commit is weaker, because agents commit while the user does something else. A browser tab can simply have been open.
 - One lone message does not explain half an hour, and a meeting that only shows in a message afterwards has no times: both are gaps, with the message as a hint in the question.
 - Outside meetings, give each quarter of an hour to the work with the most evidence in it; never book the same time twice.
-- A block the user planned alone, without other attendees, is an intention, not work. Use it only when other evidence agrees. Otherwise it is a gap, and the question names the planned block as a reminder.
+- A block the user planned alone, without other attendees, is an intention, not work. Use it only when other evidence agrees. Otherwise it is a gap, and the planned block is an option in the question.
 
 **Blocks.** Merge consecutive work on one ticket into one entry and round to the nearest quarter. When several stories of one epic alternate within the hour, book the block on the epic instead of slicing it. Pieces under 15 minutes disappear into the block around them when that is for the same customer. For another customer a piece of 8 minutes or more gets its own quarter, so no client pays for another; anything shorter disappears. Rounding must not make the day longer than the time that was covered.
 
@@ -88,11 +88,11 @@ Then read `GET /tickets/{key}` for each ticket. It gives the current `customerId
 
 Ask once, for all days together, before booking anything. Per gap: the day and local time, what came before and after it, the proposed answer and the other options. That context is what helps the user remember.
 
-- Up to four gaps: AskUserQuestion, one question per gap, the proposed answer first and marked "(Recommended)", then the task before the gap, and the meeting's ticket after a meeting. Add another option only when there is a real hint for it.
+- Up to four gaps: AskUserQuestion, one question per gap, the proposed answer first and marked "(Recommended)", then the planned work or else the task before the gap, and the meeting's ticket after a meeting. Add another option only when there is a real hint for it.
 - More than four: one numbered list in a normal message.
 
 > Do you remember what you did in these gaps?
-> 1. **Tue 3 March 10:30–11:15**, after your review for Acme and before the stand-up. Your calendar said "Write proposal". → Internal? Or ACME-12, the review before it?
+> 1. **Tue 3 March 10:30–11:15**, after your review for Acme and before the stand-up. Your calendar said "Write proposal". → Internal? Or ACME-14, the proposal you planned?
 > 2. **Tue 3 March 15:00–15:45**, after the planning meeting with Globex. → Internal? Or GLX-8, minutes and action points?
 
 "I don't know", or no answer for one of the gaps, means the proposed answer. A question dismissed as a whole is not an answer: book nothing and say so.
