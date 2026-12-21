@@ -56,7 +56,6 @@ What is left is untraced time. People often plan their work for a day: a block i
 
 - **Up to 30 minutes:** the block before it runs on. No question, for the ease of the user.
 - **Longer:** a gap. Billing it to a client without asking is not fair, so the user decides whether it was internal work or work for the customer. Propose internal time: `isInternal: true` without a ticket, or the ticket for unexplained time when the rules name one. Always offer the work planned for that time or day as the other option; without a plan, the task worked on before the gap.
-- **Directly after a meeting** the user is usually processing it, the minutes and the action points. Offer the meeting's ticket as an option too, at most as long as the meeting itself and never more than an hour; the proposal stays internal time.
 
 Gaps exist only between the first and the last work of the day that a source or an existing entry shows, and only within the working hours of a working day. Never pad the start or the end of a day to reach those hours: without a trace, nothing says the user was working. A working day without any trace stays empty; name it in the report. No gaps on leave, sick days or holidays: if there are traces of work on such a day, ask what to book. Look for gaps after rounding to quarters. Keep the lunch from the rules free where there is no trace of work. If that whole period is filled with work, do not cut into it; mention it in the report.
 
@@ -88,12 +87,12 @@ Then read `GET /tickets/{key}` for each ticket. It gives the current `customerId
 
 Ask once, for all days together, before booking anything. Per gap: the day and local time, what came before and after it, the proposed answer and the other options. That context is what helps the user remember.
 
-- Up to four gaps: AskUserQuestion, one question per gap, the proposed answer first and marked "(Recommended)", then the planned work or else the task before the gap, and the meeting's ticket after a meeting. Add another option only when there is a real hint for it.
+- Up to four gaps: AskUserQuestion, one question per gap, the proposed answer first and marked "(Recommended)", then the planned work or else the task before the gap. Add another option only when there is a real hint for it.
 - More than four: one numbered list in a normal message.
 
 > Do you remember what you did in these gaps?
 > 1. **Tue 3 March 10:30–11:15**, after your review for Acme and before the stand-up. Your calendar said "Write proposal". → Internal? Or ACME-14, the proposal you planned?
-> 2. **Tue 3 March 15:00–15:45**, after the planning meeting with Globex. → Internal? Or GLX-8, minutes and action points?
+> 2. **Tue 3 March 15:00–15:45**, after the planning meeting with Globex. → Internal? Or GLX-8, the planning before it?
 
 "I don't know", or no answer for one of the gaps, means the proposed answer. A question dismissed as a whole is not an answer: book nothing and say so.
 
