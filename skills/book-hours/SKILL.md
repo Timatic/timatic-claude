@@ -33,10 +33,10 @@ Load the tools you need in one ToolSearch call. Fetch per day, and go beyond thi
 **Commits.** `projects.json`, next to the booking rules, says what is tracked: a folder, which can be a repository or hold several one level down, or `git:host/owner/repo`, of which you look up the clone. Leave out what has `"tracked": false`. Per repository, with the address from `git -C {repository} config user.email`:
 
 ```bash
-git -C {repository} log --branches --remotes HEAD --source --no-merges --author={email} --since="{day} 00:00" --date=format-local:'%Y-%m-%d %H:%M' --format='%ad %S %s' | grep '^{day}'
+git -C {repository} log --branches --remotes HEAD --source --no-merges --author={email} --since="{day} 00:00" --invert-grep -i -E --grep='^Claude$' --grep='^Co-authored-by:.*<noreply@anthropic\.com>' --date=format-local:'%Y-%m-%d %H:%M' --format='%ad %S %s' | grep '^{day}'
 ```
 
-It has no `--until`, because a rebase moves the date git filters on. The same time and subject on two branches is one rebased commit: count it once. Name a tracked repository whose clone you cannot find in the report.
+The `--grep` options leave out the commits Claude made, which carry a line `Claude` or a `Co-authored-by` trailer of `noreply@anthropic.com`: an agent commits while the user sleeps or does something else, so they say nothing about the user, and Timatic does not store them either. It has no `--until`, because a rebase moves the date git filters on. The same time and subject on two branches is one rebased commit: count it once. Name a tracked repository whose clone you cannot find in the report.
 
 **Time zones.** Timatic speaks UTC, and so do some mail tools; the `git log` above prints local time. Convert everything to local time before comparing, and back to UTC when posting. Mind daylight saving time.
 
@@ -60,7 +60,7 @@ What is left is untraced time. People often plan their work for a day: a block i
 Gaps exist only between the first and the last work of the day that a source or an existing entry shows, and only within the working hours of a working day. Never pad the start or the end of a day to reach those hours: without a trace, nothing says the user was working. A working day without any trace stays empty; name it in the report. No gaps on leave, sick days or holidays: if there are traces of work on such a day, ask what to book. Look for gaps after rounding to quarters. Keep the lunch from the rules free where there is no trace of work. If that whole period is filled with work, do not cut into it; mention it in the report.
 
 **Reading the evidence**
-- A typed prompt or a sent message proves the user was there. A prompt that an agent, a notification or a scheduled task sent to Claude does not. From plugin version 0.5.2 on these are no longer sent to Timatic; a prompt event from before that may still be one. A commit is weaker, because agents commit while the user does something else. A browser tab can simply have been open.
+- A typed prompt or a sent message proves the user was there. A prompt that an agent, a notification or a scheduled task sent to Claude does not. From plugin version 0.5.2 on these are no longer sent to Timatic; a prompt event from before that may still be one. A commit is weaker: one without the attribution of Claude can still be an agent's. A browser tab can simply have been open.
 - One lone message does not explain half an hour, and a meeting that only shows in a message afterwards has no times: both are gaps, with the message as a hint in the question.
 - Outside meetings, give each quarter of an hour to the work with the most evidence in it; never book the same time twice.
 - A block the user planned alone, without other attendees, is an intention, not work. Use it only when other evidence agrees. Otherwise it is a gap, and the planned block is an option in the question.
@@ -135,7 +135,7 @@ Compare per repository, with the events of step 2:
 
 | Seen here | Event `sourceId` |
 |---|---|
-| Commits that were pushed, by the host of the repository | `github`, `bitbucket` |
+| The user's own commits that were pushed, by the host of the repository | `github`, `bitbucket` |
 | Meetings | `google_calendar` |
 
 Count, do not match one by one: a commit that was never pushed cannot arrive. A source is suspect when it delivered nothing for a repository with clear work. Not a red flag:
