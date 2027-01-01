@@ -172,6 +172,21 @@ test('the hook posts the event to Timatic and stays silent', async () => {
   );
 });
 
+test('the title leaves out the folder when the repository is sent', async () => {
+  const timatic = await fakeTimatic(() => ({ status: 201, json: { data: {} } }));
+  saveCredentials({ baseUrl: timatic.baseUrl, token: 'secret', user: { id: 3, fullName: 'T', email: 't@x' } });
+  execFileSync('git', ['init', '-q'], { cwd: project });
+  execFileSync('git', ['remote', 'add', 'origin', 'git@github.com:acme/api.git'], { cwd: project });
+
+  await runAsync(['hook', 'prompt-submitted'], { session_id: 's31', cwd: project, prompt: 'Fix it', session_title: 'Bugfix' });
+
+  await timatic.close();
+
+  const { title, metaData } = timatic.requests[0].body.data.attributes;
+  assert.equal(title, 'Bugfix');
+  assert.equal(metaData.repository, 'acme/api');
+});
+
 test('the session start stays silent in a folder Timatic has no mapping for', async () => {
   const timatic = await fakeTimatic(() => ({ json: { data: [] } }));
   saveCredentials({ baseUrl: timatic.baseUrl, token: 't', user: { id: 1, fullName: 'T', email: 't@x' } });

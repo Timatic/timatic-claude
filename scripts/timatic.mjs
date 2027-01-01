@@ -332,11 +332,11 @@ async function runHook(name) {
     const { unauthorized, dropped } = await sendEvents(credentials, events.map((event) => {
       const eventDescription = event.description ?? description;
       const folder = event.folder ?? basename(input.cwd ?? '');
+      const title = event.remote ? eventDescription : eventDescription && `${folder}: ${eventDescription}`;
 
-      // The folder alone tells nothing apart within a day, so the title leads with what the work was.
       return buildEvent({
         ...event,
-        title: eventDescription ? `${folder}: ${eventDescription}` : `Claude Code: ${folder}`,
+        title: title || `Claude Code: ${folder}`,
         description: eventDescription,
         userId: credentials.user.id,
       });
