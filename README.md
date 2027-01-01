@@ -158,7 +158,8 @@ Each event carries:
 - `customerId`: the customer chosen for the folder (Timatic overrides it for a mapped ticket, see below)
 - `budgetId`: the budget chosen for the folder, if any
 - `ticketNumber`: the ticket, when one is known (see below)
-- `title`: `Claude Code: <folder name>`
+- `title`: the description below, with the folder name in front when the folder has no git remote, or
+  `Claude Code: <folder name>` without a description
 - `description`: the session name, as set with `/rename`, or else a summary of your prompts of the
   last 15 minutes
 - `metaData`: for a folder inside a git repository, its origin as `repository` (`owner/name`), `host`
